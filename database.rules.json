@@ -161,9 +161,12 @@
       ]
     },
     "coinPurchases": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": false
+      ".read": "auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
+      ".write": false,
+      "byUser": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid"
+        }
       }
     },
     "liveMicLog": {
