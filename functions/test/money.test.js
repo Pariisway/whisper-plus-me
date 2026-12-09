@@ -56,6 +56,20 @@ const user = (uid, o) => { rtdb.users = rtdb.users || {}; rtdb.users[uid] = Obje
     assert.strictEqual((await run("completeCallPayout", "c3", { callId: id })).body.charged, false, "never answered");
     assert.strictEqual(rtdb.users.c3.coins, 9);
   });
+  await test("Calls: a fake call record the server never started can't take anyone's coins", async () => {
+    user("victim", { coins: 10 }); user("crook", { earnings: 0 });
+    rtdb.calls = Object.assign(rtdb.calls || {}, { fake1: { from: "victim", to: "crook", price: 10, status: "active", answeredAt: Date.now(), createdAt: Date.now() } });
+    const r = await run("completeCallPayout", "crook", { callId: "fake1" });
+    assert.strictEqual(r.body.charged, false, JSON.stringify(r.body));
+    assert.deepStrictEqual([rtdb.users.victim.coins, rtdb.users.crook.earnings], [10, 0]);
+  });
+  await test("Member rooms: the price can't be swapped right before someone joins", async () => {
+    user("own2", { earnings: 0 }); user("fan2", { coins: 50 });
+    rtdb.memberRooms = Object.assign(rtdb.memberRooms || {}, { mr_y_1: { name: "Swap", cost: 40, ownerId: "own2", ownerName: "O", createdAt: 1 } });
+    const r = await run("joinMemberRoom", "fan2", { roomId: "mr_y_1", expectedCost: 1 });
+    assert.strictEqual(r.status, 409);
+    assert.strictEqual(rtdb.users.fan2.coins, 50);
+  });
   await test("Member rooms: coins taken once, owner gets $2 a coin as earnings, site $1", async () => {
     user("owner", { earnings: 0 }); user("guest", { coins: 3 }); rtdb.siteRevenue = 0;
     rtdb.memberRooms = { mr_x_1: { name: "Late talks", cost: 2, ownerId: "owner", ownerName: "Owner", createdAt: 1 } };

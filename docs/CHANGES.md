@@ -12,6 +12,35 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 🛡️ Security + bill protection, ✨ new look, 📧 email members (Dec 2026, latest)
+
+Deploy with **`./update.sh "Security, new look, email members" --money`**. The `--money` part is needed this time because two fixes live in the main functions.
+
+**Security fixes**
+- **Coin theft through fake calls (serious).** Before this, any member could write a made-up call record naming someone else as the caller and themself as the person called, mark it answered, then ask the server to settle it. That took the other member's coins and paid them out as earnings. Now only calls the server started can be charged (`completeCallPayout`). The database also refuses new call records from browsers, and once a call exists nobody can change who's on it, the price or the start time. Only the person being called can mark it answered.
+- **Member room price swap.** A room owner could raise the price (up to 100 coins) a moment before someone tapped Enter. Now the server checks that the price is still the one the member saw.
+- **Chat photos.** Guests (throwaway accounts) can no longer upload. Photos must be pictures, under 2 MB, and saved under the uploader's own name. Chat messages can only show pictures from your own storage, so nobody can drop tracking images from other sites into rooms. Field sizes are capped too.
+- **Public emails.** Members can no longer write their email onto the public profile. It's kept private, as it already was for new sign-ups.
+- **Presence records** can only hold the room, guest flag and time.
+
+**Lower bills**
+- `cleanupStalePresence` used to download nearly the whole member list every 5 minutes (288 times a day). Now it reads only the members marked online.
+- Chat photos are shrunk to about 1280px before upload: about 200 KB instead of up to 5 MB, for every person who sees them.
+- Live-mic listening pauses after 20 minutes with no taps (calls and your own mic are never cut). That saves Agora minutes on tabs left open. Any tap starts it again.
+- Each visit loads the 600 most recent members, not 1,500, and reads the last 15 calls, not the whole call history.
+- No main function can run more than 10 copies at once (Nights already had this).
+- Old rate-limit logs (`agoraTokenLog`, `checkoutLog`) are cleared daily.
+
+**New look** (Admin → 🎬 Landing page → ✨ App look)
+- A bigger phone that fits the window, with a slowly color-shifting neon ring. You can set it on or off, its 3 colors, its speed, rainbow drift, and the size (Normal, Large, Extra large).
+- The phone screen shows one clear person: online status, ✓ for confirmed accounts, short bio, **📞 Call · N coins**, a "See profile" link and a "2 / 14" counter. People online now come first. The fake "Whisper+Me" card while loading is gone.
+- The crowded "How Whisper+Me Works" box is replaced by a heading you set in admin ("Talk 1-on-1 with creators & local stars"), an "N online now" pill and a one-line 3-step strip, which you can hide.
+- Readable tab labels in a glass bar. "SYSTEM ACTIVE" is gone.
+- New default landing headline: "Your favorite people. One call away." If you saved your own headline in admin, yours still shows. Change it in 🎬 Landing page → Words on the page.
+- On computers the sign-up box sits higher, and the cookie notice moves to the corner.
+
+**📧 Email members** (Admin → 📢 Announce). See **EMAIL-SETUP.md**. It sends through Resend under your daily limit, with an unsubscribe link and a mailing address in every email, plus test send, pause and stop.
+
 ## ⚡ Faster first load (PageSpeed) (latest)
 
 - Firebase scripts load with `defer`, so the page isn't held up while they download; push setup runs once they're ready.

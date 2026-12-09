@@ -510,7 +510,7 @@ function renderHeader(){
     + "border-radius:50%;box-shadow:0 0 10px rgba(0,227,174,0.35);'>"
     + "<span class='hdr-word'>Whisper</span><span class='hdr-plus'>+</span><span class='hdr-word'>Me</span>";
   var ft = document.getElementById("footer");
-  if(ft) ft.innerHTML = "● SYSTEM ACTIVE ●";
+  if(ft) ft.innerHTML = "";
 }
 
 /* ═══════════════════════════════════════════
@@ -642,9 +642,7 @@ function deviceContent(type, i){
     return window.__liveCallHTML;
 
   if(type === "phone"){
-    var pList = Object.entries(window.allUsers||{}).filter(function(e){
-      return e[0] !== (currentUser ? currentUser.uid : "") && !(window.__myBlocks||{})[e[0]];
-    });
+    var pList = phoneList();
     var pIdx = window.__phoneIdx || 0;
     if(pIdx >= pList.length) pIdx = 0;
     var pEnt  = pList[pIdx] || null;
@@ -653,22 +651,35 @@ function deviceContent(type, i){
     var ppPh  = sanitize(pp.photo || "https://dummyimage.com/400x700/111/333&text=W%2BMe");
     var ppNm  = sanitize(pp.name  || "Whisper+Me");
     var ppPr  = pp.price || 1;
+    if(!pEnt){
+      /* Members haven't loaded yet (or nobody else is here): a friendly holding screen, not a fake profile. */
+      return "<div class='phone-profile-wrap phone-empty'>"
+        + "<div class='phone-empty-in'><div class='phone-empty-ring'></div>"
+        + "<b>" + (window.__allUsersLoaded ? "No one else is here yet" : "Finding people…") + "</b>"
+        + "<span>" + (window.__allUsersLoaded ? "Invite a friend, or hop into Chat." : "Creators and members show up here.") + "</span></div></div>";
+    }
+    var ppOn  = pp.online === true;
+    var ppBio = sanitize(String(pp.bio || "").slice(0, 90));
     return "<div class='phone-profile-wrap'>"
       + "<img class='profile-bg' src='" + ppPh + "' "
       + "onerror=\"this.src='https://dummyimage.com/400x700/111/333&text=W'\" "
-      + "alt='" + ppNm + "'>"
+      + "alt='" + ppNm + "' onclick=\"event.stopPropagation();showProfileModal('" + ppUid + "')\" style='cursor:pointer'>"
       + "<div class='phone-profile-overlay'></div>"
+      + "<div class='phone-count'>" + (pIdx + 1) + " / " + pList.length + "</div>"
       + "<div class='phone-profile-info'>"
-      + "<div class='phone-profile-name'>" + ppNm + "</div>"
-      + "<div class='phone-profile-price'>" + ppPr + " coin" + (ppPr > 1 ? "s" : "") + " · $" + (ppPr*3) + "/call</div>"
+      + "<div class='phone-status " + (ppOn ? "on" : "") + "'>" + (ppOn ? "● Online now" : "Away · leave a call request") + "</div>"
+      + "<div class='phone-profile-name'>" + ppNm + (pp.emailOk ? " <span class='phone-vf' title='Confirmed account'>✓</span>" : "") + "</div>"
+      + (ppBio ? "<div class='phone-profile-bio'>" + ppBio + "</div>" : "")
       + "<div class='phone-profile-actions'>"
       + "<button class='phone-nav-btn' onclick='event.stopPropagation();phoneNav(-1)' "
           + "aria-label='Previous'>‹</button>"
-      + (ppUid ? "<button class='phone-call-btn' data-uid='" + ppUid + "' "
-          + "onclick='event.stopPropagation();startCallFromBtn(this)'>📞 Call</button>" : "")
+      + "<button class='phone-call-btn' data-uid='" + ppUid + "' "
+          + "onclick='event.stopPropagation();startCallFromBtn(this)'>📞 Call · " + ppPr + " coin" + (ppPr > 1 ? "s" : "") + "</button>"
       + "<button class='phone-nav-btn' onclick='event.stopPropagation();phoneNav(1)' "
           + "aria-label='Next'>›</button>"
-      + "</div></div></div>";
+      + "</div>"
+      + "<div class='phone-profile-price'>$" + (ppPr*3) + " a call · 3 minutes · <a href='#' onclick=\"event.preventDefault();event.stopPropagation();showProfileModal('" + ppUid + "')\">See profile</a></div>"
+      + "</div></div>";
   }
 
   if(type === "chat"){
@@ -777,6 +788,7 @@ function renderStage(){
           /* Tapping a side phone brings it to the front. (Not the front one: a button inside it,
              like "See it" on a map pin or Call, may have just switched screens itself.) */
           + "onclick='if(" + i + "!==active&&!this.classList.contains(\"phone-shell-visible\"))window.setActive(" + i + ")'>"
+          + "<div class='phone-neon' aria-hidden='true'><i class='pn-glow'><b></b></i><i class='pn-ring'></i></div>"
           + "<div class='phone-notch'>"
           + "<div class='phone-notch-speaker'></div>"
           + "<div class='phone-notch-cam'></div>"
@@ -1300,10 +1312,19 @@ window.setActive = function(i){
 ═══════════════════════════════════════════ */
 window.__phoneIdx = 0;
 
-window.phoneNav = function(dir){
-  var pList = Object.entries(window.allUsers||{}).filter(function(e){
-    return e[0] !== (currentUser ? currentUser.uid : "") && !(window.__myBlocks||{})[e[0]];
+/* Everyone you can browse on the Phone screen: online first, then most recently seen. */
+function phoneList(){
+  var me = currentUser ? currentUser.uid : "";
+  return Object.entries(window.allUsers||{}).filter(function(e){
+    return e[0] !== me && !(window.__myBlocks||{})[e[0]] && e[1] && e[1].name;
+  }).sort(function(a, b){
+    var ao = a[1].online === true ? 1 : 0, bo = b[1].online === true ? 1 : 0;
+    if(ao !== bo) return bo - ao;
+    return (Number(b[1].lastSeen) || 0) - (Number(a[1].lastSeen) || 0);
   });
+}
+window.phoneNav = function(dir){
+  var pList = phoneList();
   if(!pList.length) return;
   window.__phoneIdx = ((window.__phoneIdx||0) + dir + pList.length) % pList.length;
   if(!window.__liveCallHTML){
@@ -1938,13 +1959,20 @@ window.postPromoCard = function(){
 window.sendChatImage = function(file){
   if(!currentUser){ showToast("Login required","warn"); return; }
   if(!file) return;
-  if(file.size > 5 * 1024 * 1024){ showToast("Max image size is 5MB","warn"); return; }
+  if(isGuest()){ promptGuestUpgrade("Photos"); return; }
+  if(!/^image\//.test(file.type || "")){ showToast("That isn't a picture","warn"); return; }
+  if(file.size > 20 * 1024 * 1024){ showToast("That picture is too big","warn"); return; }
   var me = window.me || {};
-  firebase.storage().ref("chatImages/" + activeRoom + "/" + Date.now() + "_" + currentUser.uid)
-    .put(file)
+  var room = activeRoom;
+  shrinkImage(file, 1280, 0.82)
+    .then(function(blob){
+      if(blob.size > 2 * 1024 * 1024) throw new Error("Picture is still too big after shrinking");
+      return firebase.storage().ref("chatImages/" + room + "/" + Date.now() + "_" + currentUser.uid)
+        .put(blob, { contentType: blob.type || "image/jpeg", cacheControl: "public, max-age=2592000" });
+    })
     .then(function(s){ return s.ref.getDownloadURL(); })
     .then(function(url){
-      return firebase.database().ref("chat/" + activeRoom).push({
+      return firebase.database().ref("chat/" + room).push({
         uid:   currentUser.uid,
         name:  me.name  || "User",
         photo: me.photo || "",
@@ -1954,9 +1982,31 @@ window.sendChatImage = function(file){
         ts:    Date.now()
       });
     })
-    .then(function(){ pruneRoom(activeRoom); })
+    .then(function(){ pruneRoom(room); })
     .catch(function(e){ showToast("Upload failed: " + e.message,"error"); });
 };
+
+/* Shrink a photo before upload: max `max` px on the long side, JPEG.
+   A 5 MB phone photo becomes ~200 KB, so every person in the room downloads
+   25x less (Storage bills for every download). GIFs are kept as they are. */
+function shrinkImage(file, max, q){
+  return new Promise(function(resolve){
+    if(file.type === "image/gif"){ resolve(file); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function(){
+      try{
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function(b){ resolve(b || file); }, "image/jpeg", q);
+      }catch(e){ URL.revokeObjectURL(url); resolve(file); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
 
 /* ═══════════════════════════════════════════
    LIVE MIC
@@ -2127,7 +2177,15 @@ setInterval(function(){ if(active === 1) updateLiveMicBar(); }, 20000);
 /* ═══════════════════════════════════════════
    LIVE MIC AUDIENCE — lets other devices hear
 ═══════════════════════════════════════════ */
+/* Re-check the room and listen again if someone is live (used after the idle pause). */
+function startLiveMicAudienceIfLive(room){
+  firebase.database().ref("liveMics/" + room).once("value").then(function(snap){
+    var on = false; snap.forEach(function(c){ if(c.val() && c.val().active) on = true; });
+    if(on) startLiveMicAudience(room);
+  }).catch(function(){});
+}
 async function startLiveMicAudience(room){
+  if(window.__wpmIdle) return; /* paused while nobody is at the screen */
   await loadAgora();
   /* Don't create a second audience client if we're already the host */
   if(liveMicActive) return;
@@ -2383,8 +2441,10 @@ async function cleanupStuckCalls(){
         }
       });
     };
-    doClean(await firebase.database().ref("calls").orderByChild("from").equalTo(uid).once("value"));
-    doClean(await firebase.database().ref("calls").orderByChild("to").equalTo(uid).once("value"));
+    /* Only the latest few: stuck calls are always recent, and reading a member's
+       whole call history on every visit adds up on the database bill. */
+    doClean(await firebase.database().ref("calls").orderByChild("from").equalTo(uid).limitToLast(15).once("value"));
+    doClean(await firebase.database().ref("calls").orderByChild("to").equalTo(uid).limitToLast(15).once("value"));
     await Promise.all(promises);
   } catch(e){ console.warn("cleanup error", e); }
 }
@@ -2796,13 +2856,20 @@ window.renderProfileCards = function(){
   /* max-width matches .content, fully centered */
   container.style.cssText = "display:block;width:100%;max-width:960px;margin:0 auto;box-sizing:border-box;";
 
-  var bannerHTML = "<div class='hiw-wrap'><div class='hiw-banner'>"
-    + "<div class='hiw-title'>✨ How Whisper+Me Works</div>"
-    + "<div class='hiw-cols'>"
-    + "<div class='hiw-col'><div class='hiw-icon'>🪙</div><div class='hiw-label'>Buy Coins</div><div class='hiw-desc'>$3 per coin to call members</div></div>"
-    + "<div class='hiw-col'><div class='hiw-icon'>📞</div><div class='hiw-label'>Call a Whisper</div><div class='hiw-desc'>Browse & tap Call to connect</div></div>"
-    + "<div class='hiw-col'><div class='hiw-icon'>💰</div><div class='hiw-label'>Earn Money</div><div class='hiw-desc'>Set your rate · $2/coin earned</div></div>"
-    + "</div></div></div>";
+  var look = window.__wpmLook || {};
+  var onlineN = others.filter(function(e){ return e[1] && e[1].online === true; }).length;
+  var bannerHTML = "<div class='wl-head'>"
+    + "<h2 class='wl-title'>" + sanitize(look.title || "Talk 1-on-1 with creators & local stars") + "</h2>"
+    + "<p class='wl-sub'>" + sanitize(look.sub || "Tap anyone to see their profile. People online now show first.") + "</p>"
+    + (onlineN ? "<span class='wl-live'><i></i>" + onlineN + " online now</span>" : "")
+    + (look.steps === false ? "" : "<ol class='wl-steps'>"
+      + "<li><b>1</b> Pick someone</li><li><b>2</b> Tap Call <small>(1 coin = $3)</small></li><li><b>3</b> Talk for 3 min</li></ol>")
+    + "</div>";
+  others.sort(function(a, b){
+    var ao = a[1] && a[1].online === true ? 1 : 0, bo = b[1] && b[1].online === true ? 1 : 0;
+    if(ao !== bo) return bo - ao;
+    return (Number((b[1]||{}).lastSeen) || 0) - (Number((a[1]||{}).lastSeen) || 0);
+  });
 
   if(!others.length){
     container.innerHTML = bannerHTML
@@ -3085,13 +3152,14 @@ window.joinMemberRoom = function(roomId, roomName, cost){
     return fetch(CF_BASE + "/joinMemberRoom", {
       method:  "POST",
       headers: { "Content-Type":"application/json", "Authorization":"Bearer " + tok },
-      body:    JSON.stringify({ roomId: roomId })
+      body:    JSON.stringify({ roomId: roomId, expectedCost: Number(cost) })
     });
   }).then(function(res){ return res.json().then(function(d){ return { ok: res.ok, status: res.status, d: d }; }); })
   .then(function(r){
     window.__joiningRoomId = null;
     var d = r.d;
 
+    if(!r.ok && d && d.priceChanged){ showToast(d.error, "warn", 6000); return; }
     if(!r.ok){
       /* 429 cooldown — user is within 4-min window, let them back in view only */
       if(r.status === 429 && d.cooldown){
@@ -3725,15 +3793,38 @@ firebase.auth().onAuthStateChanged(async function(user){
 });
 
 /* ═══════════════════════════════════════════
+   APP LOOK (Admin → Landing page → ✨ App look, saved at landing/look)
+   Neon ring around the phone, its colors/speed, phone size, and the
+   words above the member cards. Read once per visit (tiny).
+═══════════════════════════════════════════ */
+window.__wpmLook = { neon: true, speed: 12, c1: "#7b2ff7", c2: "#00e3ae", c3: "#ff3dbe", drift: true, size: "large", steps: true };
+function applyLook(v){
+  var L = window.__wpmLook = Object.assign({}, window.__wpmLook, v || {});
+  var b = document.body, hex = /^#[0-9a-f]{6}$/i;
+  b.classList.toggle("wpm-neon", L.neon !== false);
+  b.classList.toggle("wpm-drift", !!L.drift);
+  b.classList.remove("wpm-size-normal", "wpm-size-large", "wpm-size-xl");
+  b.classList.add("wpm-size-" + (["normal","large","xl"].indexOf(L.size) >= 0 ? L.size : "large"));
+  if(hex.test(L.c1)) b.style.setProperty("--n1", L.c1);
+  if(hex.test(L.c2)) b.style.setProperty("--n2", L.c2);
+  if(hex.test(L.c3)) b.style.setProperty("--n3", L.c3);
+  b.style.setProperty("--nspeed", Math.max(4, Math.min(30, Number(L.speed) || 12)) + "s");
+}
+(function(){
+  function go(){ applyLook(); try{ firebase.database().ref("landing/look").once("value").then(function(s){ applyLook(s.val()); if(active === 0 && window.renderProfileCards) renderProfileCards(); }, function(){}); }catch(e){} }
+  if(document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+})();
+
+/* ═══════════════════════════════════════════
    LOAD ALL USERS (real-time)
 ═══════════════════════════════════════════ */
 window.allUsers = {};
 function loadAllUsers(){
   if(window.__usersListenerAttached) return;
   window.__usersListenerAttached = true;
-  /* Only the 1,500 most recently active members are kept live, so the app
+  /* Only the 600 most recently active members are kept live, so the app
      stays fast as the community grows. Anyone else is fetched on demand. */
-  firebase.database().ref("users").orderByChild("lastSeen").limitToLast(1500).on("value", function(snap){
+  firebase.database().ref("users").orderByChild("lastSeen").limitToLast(600).on("value", function(snap){
     var list = [];
     snap.forEach(function(c){ list.push([c.key, c.val()]); });
     var fresh = {};
@@ -3742,6 +3833,9 @@ function loadAllUsers(){
     window.__allUsersLoaded = true;
     profiles = Object.values(window.allUsers);
     if(!window.__liveCallHTML){
+      /* The Phone screen was drawn before members arrived: fill it in now. */
+      var ps0 = document.getElementById("phone-screen-0");
+      if(ps0 && (!window.__phoneFilled || ps0.querySelector(".phone-empty"))){ window.__phoneFilled = true; ps0.innerHTML = deviceContent("phone", 0); }
       if(active === 0) renderProfileCards();
       if(active === 2) refreshMapMarkers();
     }
@@ -4268,21 +4362,22 @@ window.addEventListener("pagehide", function(){
   }
 })();
 
-document.addEventListener("visibilitychange", function(){
-  if(document.visibilityState === "hidden"){
-    stopLiveMicAudience();
-    if(!liveMicActive && memberRoomAgoraJoined && !window.__activeCallId && !window.__inMemberRoom){
-      leaveMemberRoomVoice();
-    }
+/* AGORA MINUTE-SAVER #2: an open tab nobody is touching still pays for every
+   listening minute. After 20 minutes with no tap, key or scroll, stop listening
+   to live mics (calls and your own mic are never cut). Any tap brings it back. */
+(function(){
+  var last = Date.now();
+  function poke(){
+    last = Date.now();
+    if(window.__wpmIdle){ window.__wpmIdle = false; if(typeof activeRoom !== "undefined" && activeRoom && !liveMicActive) try{ startLiveMicAudienceIfLive(activeRoom); }catch(e){} }
   }
-  if(document.visibilityState === "visible"){
-    if(window.__inMemberRoom && memberRoomAgoraJoined && !memberRoomAgoraTrack){
-      var roomId = window.__myRoomId;
-      if(roomId) joinMemberRoomVoice(roomId, true);
-    }
-    resumeCallIfNeeded();
-  }
-});
+  ["pointerdown","keydown","scroll","touchstart"].forEach(function(ev){ document.addEventListener(ev, poke, { passive:true, capture:true }); });
+  setInterval(function(){
+    if(window.__wpmIdle || Date.now() - last < 20 * 60 * 1000) return;
+    if(liveMicActive || window.__activeCallId) return;
+    if(liveMicAudienceClient){ window.__wpmIdle = true; stopLiveMicAudience(); showToast("Paused the live audio while you were away. Tap anywhere to listen again.", "", 6000); }
+  }, 60000);
+})();
 
 /* ═══════════════════════════════════════════
    Incoming calls toggle

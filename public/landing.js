@@ -13,8 +13,8 @@
     image: "",
     color: "#0b0b16", color2: "#3a1170", gradient: true,
     shuffle: false, imageSeconds: 8, overlay: 0.45, showSound: true,
-    headline: "Talk. Go live. Meet up.",
-    subline: "Voice rooms, live mics, 1-on-1 calls and real meet & greets. Your people are already here."
+    headline: "Your favorite people. One call away.",
+    subline: "Talk 1-on-1 with creators, local stars and real celebrities. Join live voice rooms. Meet up in real life."
   };
   var cfg = Object.assign({}, DEFAULTS);
   var stats = null;
@@ -95,7 +95,7 @@ body.lp2-on{background:#0b0b16}\
 .lp2-terms a{color:rgba(255,255,255,.8)}\
 #lp-sound{position:fixed;z-index:3;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}\
 #lp-sound[hidden]{display:none}\
-@media (min-width:900px){.lp2-hero{max-width:640px}}\
+@media (min-width:900px){.lp2-hero{max-width:640px}.lp2-card{margin-top:clamp(24px,5vh,64px)}}\
 @media (max-width:700px){#lp-sound{bottom:auto;top:44%;right:12px;width:48px;height:48px;padding:0;justify-content:center;font-size:20px;border-radius:50%}#lp-sound span{display:none}}\
 ";
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);

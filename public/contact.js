@@ -62,7 +62,7 @@
         + "@keyframes wpmCkUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){#wpmCk{animation:none}}"
         + "#wpmCk b.t{display:block;font-size:15.5px;margin-bottom:4px;color:#fff}#wpmCk p{margin:0 0 12px;color:#bdb5dc}#wpmCk a{color:#cfc6ff}"
         + "#wpmCk .r{display:flex;gap:8px}#wpmCk button{flex:1;min-height:44px;border-radius:999px;font:800 14px system-ui,-apple-system,sans-serif;cursor:pointer;padding:0 12px}"
-        + "#wpmCk .y{border:0;background:linear-gradient(90deg,#7b2ff7,#ff4f8b);color:#fff}#wpmCk .n{border:1px solid rgba(255,255,255,.22);background:transparent;color:#ece8ff}";
+        + "@media(min-width:900px){#wpmCk{left:24px;right:auto;margin:0}}#wpmCk .y{border:0;background:linear-gradient(90deg,#7b2ff7,#ff4f8b);color:#fff}#wpmCk .n{border:1px solid rgba(255,255,255,.22);background:transparent;color:#ece8ff}";
       document.head.appendChild(st);
     }
     var d = document.createElement("div"); d.id = "wpmCk"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Cookie choice");

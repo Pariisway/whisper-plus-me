@@ -31,14 +31,19 @@ service firebase.storage {
                    && request.resource.contentType.matches('image/.*');
     }
 
-    /* Chat images — any signed-in user (including guests) can post an
-       image to a room they can already access, matching the existing
-       chat message permission model. Size-capped either way. */
-    match /chatImages/{room}/{allPaths=**} {
+    /* Chat images: members only (not throwaway guest accounts), only under a
+       file name that ends with their own ID, pictures only, 2 MB max. The app
+       shrinks every photo to about 1280px before upload, so real photos are
+       ~150-400 KB; the cap stops anyone pushing huge files that every viewer
+       then downloads (that download traffic is what Storage bills for). */
+    match /chatImages/{room}/{file} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+                   && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                   && file.matches('^[0-9]+_' + request.auth.uid + '$')
+                   && request.resource.size < 2 * 1024 * 1024
+                   && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+      allow delete: if request.auth != null && request.auth.uid == 'v6aIXY12MDY9ci1wWJmCiLOAKoG2';
     }
 
     /* Push/site notification images — admin panel only */

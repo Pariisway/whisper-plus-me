@@ -11,6 +11,11 @@ const { onSchedule }         = require("firebase-functions/v2/scheduler");
 const { onValueCreated }     = require("firebase-functions/v2/database");
 const { defineSecret }       = require("firebase-functions/params");
 const admin                  = require("firebase-admin");
+const { setGlobalOptions }   = require("firebase-functions/v2");
+
+/* Cost guard: no function here may run more than 10 copies at once, so a flood
+   of requests (a bot, a bug, an attack) can't run up a big Cloud bill. */
+setGlobalOptions({ region: "us-central1", maxInstances: 10 });
 
 admin.initializeApp({ databaseURL: "https://whisperplusme-46d9c-default-rtdb.firebaseio.com" });
 const db = admin.database();
@@ -267,9 +272,13 @@ exports.completeCallPayout = onRequest({ cors: true }, async (req, res) => {
     if (!call) return res.status(404).json({ error: "Call not found" });
     /* Who's who and the price come from the server's own copy (callBilling). Older calls
        from before it existed fall back to the call record, with the price kept in 1–10. */
+    /* SECURITY: only calls the server started (startCall writes callBilling) can ever be
+       charged. Before this, someone could write a fake call record naming another member
+       as the caller and themself as the person called, then collect that member's coins. */
     const bill = (await db.ref("callBilling/" + callId).once("value")).val();
-    const from = bill ? bill.from : call.from, to = bill ? bill.to : call.to;
-    const price = bill ? Number(bill.price) : Math.min(10, Math.max(1, Math.round(Number(call.price) || 1)));
+    if (!bill) return res.json({ ok: true, charged: false, reason: "no_billing_record" });
+    const from = bill.from, to = bill.to;
+    const price = Math.min(10, Math.max(1, Math.round(Number(bill.price) || 1)));
     if (me.uid !== from && me.uid !== to && me.uid !== ADMIN_UID) return res.status(403).json({ error: "Not your call" });
 
     /* Exactly once, even when both phones hang up at the same moment: claim the ledger entry first. */
@@ -701,6 +710,10 @@ exports.joinMemberRoom = onRequest({ cors: true }, async (req, res) => {
                         return res.status(400).json({ error: "You own this room" });
 
     const cost = Number(room.cost || 1);
+    /* The price must still be what the member saw when they tapped Enter: an owner
+       can't raise it to 100 coins a moment before someone joins. */
+    if (req.body.expectedCost !== undefined && Number(req.body.expectedCost) !== cost)
+      return res.status(409).json({ error: "The room price just changed to " + cost + " coins. Tap Enter again if you still want in.", priceChanged: true, cost });
 
     /* ── 2. Check occupancy ── */
     const occupants = Number(room.occupants || 0);
@@ -1434,13 +1447,20 @@ exports.adminMarkPayout = onRequest(
    Clean up stale online presence every 5 min
 ═══════════════════════════════════════════ */
 exports.cleanupStalePresence = onSchedule("every 5 minutes", async () => {
-  const cutoff = Date.now() - 10 * 60 * 1000; /* 10 min ago */
-  const snap = await db.ref("users").orderByChild("lastSeen").endAt(cutoff).once("value");
+  /* COST FIX: this used to download EVERY member who'd been away 10+ minutes (almost the
+     whole member list) every 5 minutes — 288 full downloads a day. Now it reads only the
+     members marked online, plus the small presence list, and marks offline anyone who has
+     no open tab and hasn't been seen for 10 minutes. */
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  const [onlineSnap, presSnap] = await Promise.all([
+    db.ref("users").orderByChild("online").equalTo(true).once("value"),
+    db.ref("presence").once("value")
+  ]);
+  const here = presSnap.val() || {};
   const updates = {};
-  snap.forEach(function(c){
-    if(c.val() && c.val().online){
-      updates[c.key + "/online"] = false;
-    }
+  onlineSnap.forEach(function(c){
+    const v = c.val() || {};
+    if (!here[c.key] && Number(v.lastSeen || 0) < cutoff) updates[c.key + "/online"] = false;
   });
   if(Object.keys(updates).length > 0){
     await db.ref("users").update(updates);

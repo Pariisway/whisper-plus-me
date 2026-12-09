@@ -34,7 +34,7 @@
           ".validate": "newData.isString() && newData.val().length <= 500"
         },
         "email": {
-          ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'))",
+          ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (auth.uid === $uid && !newData.exists()))",
           ".validate": "newData.isString() && newData.val().length <= 200"
         },
         "price": {
@@ -84,7 +84,19 @@
         ],
         "$msgId": {
           ".write": "auth != null && !root.child('roomBlocks/'+$room+'/'+auth.uid).exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && !newData.exists() && (data.child('uid').val() === auth.uid || root.child('roomModerators/'+$room+'/'+auth.uid).val() === true)))",
-          ".validate": "newData.hasChildren(['uid','ts','type']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 600000 && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 1000)) && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 60))"
+          ".validate": "newData.hasChildren(['uid','ts','type']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 600000 && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 1000)) && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 60))",
+          "type": {
+            ".validate": "newData.isString() && newData.val().matches(/^(text|promo|image|system)$/)"
+          },
+          "photo": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().beginsWith('https://firebasestorage.googleapis.com/')"
+          },
+          "uid": {
+            ".validate": "newData.isString()"
+          }
         }
       }
     },
@@ -148,7 +160,7 @@
         "to"
       ],
       "$callId": {
-        ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.child('from').val() === auth.uid || newData.child('to').val() === auth.uid || data.child('from').val() === auth.uid || data.child('to').val() === auth.uid)))",
+        ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (auth.token.firebase.sign_in_provider !== 'anonymous' && data.exists() && newData.exists() && (data.child('from').val() === auth.uid || data.child('to').val() === auth.uid) && newData.child('from').val() === data.child('from').val() && newData.child('to').val() === data.child('to').val() && newData.child('price').val() === data.child('price').val() && newData.child('createdAt').val() === data.child('createdAt').val() && (newData.child('answeredAt').val() === data.child('answeredAt').val() || data.child('to').val() === auth.uid)))",
         ".read": "auth != null && (data.child('from').val() === auth.uid || data.child('to').val() === auth.uid)"
       }
     },
@@ -239,7 +251,10 @@
       ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['room','isAnonymous','ts'])"
+        ".validate": "newData.hasChildren(['room','isAnonymous','ts']) && newData.child('room').isString() && newData.child('room').val().length <= 80",
+        "$other": {
+          ".validate": "$other === 'room' || $other === 'isAnonymous' || $other === 'ts'"
+        }
       }
     },
     "orgCodes": {

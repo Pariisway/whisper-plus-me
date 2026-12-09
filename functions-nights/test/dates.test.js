@@ -1500,6 +1500,34 @@ async function test(name, fn) {
     assert.strictEqual(await T.contactEmail(), "whisper.me.support@gmail.com", "a bad value falls back to the default");
     T.resetContact();
   });
+  await test("📧 Email members: admin only, needs a mailing address, skips people who turned emails off, stays under the daily cap", async () => {
+    const fa = require("firebase-admin");
+    const A = "v6aIXY12MDY9ci1wWJmCiLOAKoG2";
+    const users = [];
+    for (let i = 0; i < 130; i++) users.push({ uid: "bm" + i, email: "bm" + i + "@x.com" });
+    users.push({ uid: "noemail" }, { uid: "quiet", email: "quiet@x.com" });
+    const prevList = fa.__auth.__list; fa.__auth.__list = users;
+    await fa.database().ref("userPrivate/quiet").set({ emailOff: true });
+    for (const u of users) if (u.email) await fa.database().ref("userPrivate/" + u.uid + "/email").set(u.email);
+    global.__blastSent = [];
+    const send = { op: "send", subject: "Friday live", body: "Come through at 9.", buttonUrl: "https://whisperplusme.com/" };
+    await assert.rejects(call("adminEmail", "bm1", send), /Admins only/);
+    await assert.rejects(call("adminEmail", A, send), /mailing address/);
+    await call("adminEmail", A, { op: "settings", mailingAddress: "PO Box 1, Cahokia IL", dailyCap: 95 });
+    const r = await call("adminEmail", A, send);
+    assert.strictEqual(r.total, 130, "130 people with email, minus the one who turned emails off");
+    assert.strictEqual(global.__blastSent.length, 95, "first day stops at the cap");
+    assert.ok(global.__blastSent.every(m => !/quiet@/.test(m.to[0])));
+    assert.ok(/Unsubscribe/.test(global.__blastSent[0].html) && /PO Box 1/.test(global.__blastSent[0].html));
+    assert.ok(global.__blastSent[0].headers["List-Unsubscribe"]);
+    assert.strictEqual(await T.blast().work(), 0, "nothing more today");
+    await fa.database().ref("limits/blast").set(null);   // next day
+    assert.strictEqual(await T.blast().work(), 35);
+    const st = await call("adminEmail", A, { op: "status" });
+    assert.strictEqual(st.campaigns[0].status, "done");
+    assert.strictEqual(st.campaigns[0].sent, 130);
+    fa.__auth.__list = prevList;
+  });
   await test("Landing counter and chat cleanup keep the site fast", async () => {
     const rt = require("firebase-admin").__rtdb;
     rt.presence = { a: { room: "general" }, b: { room: "general" }, c: { room: "x" } };

@@ -212,6 +212,14 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   .item{flex-wrap:wrap}
   .item .acts{width:100%;justify-content:flex-start}
 }
+
+/* ✨ App look preview */
+@property --lk-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.lk-phone{position:relative;width:150px;height:290px;border-radius:30px;padding:4px;background:conic-gradient(from var(--lk-a),var(--n1),var(--n2),var(--n3),var(--n1));animation:lkSpin var(--nspeed,12s) linear infinite;box-shadow:0 0 26px color-mix(in srgb,var(--n1) 55%,transparent)}
+.lk-phone.drift{animation:lkSpin var(--nspeed,12s) linear infinite,lkHue calc(var(--nspeed,12s)*3) linear infinite}
+.lk-phone.off{background:#2a2840;animation:none;box-shadow:none}
+.lk-in{width:100%;height:100%;border-radius:26px;background:#0b0a14;display:flex;align-items:center;justify-content:center;color:#8f89a8;font-size:13px}
+@keyframes lkSpin{to{--lk-a:360deg}}@keyframes lkHue{to{filter:hue-rotate(360deg)}}
 </style>
 </head>
 <body class="simple">
@@ -510,6 +518,27 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
     </div>
   </div>
 
+  <section class="card" id="sec-look">
+    <h2>✨ App look <span class="help" style="margin:0;font-weight:500">· the phone members see after they sign in</span></h2>
+    <div class="lm">
+      <div>
+        <div class="row" style="justify-content:space-between"><span>🌈 Neon light around the phone</span><button class="switch" id="lk-neon" role="switch" onclick="lkToggle('neon')"></button></div>
+        <label class="field" style="margin-top:10px"><span>Neon speed <em id="lk-speed-v"></em></span><input type="range" id="lk-speed" min="4" max="30" step="1" oninput="lkSet('speed',Number(this.value))" style="width:100%"></label>
+        <div class="row"><label class="field"><span>Color 1</span><input type="color" id="lk-c1" oninput="lkSet('c1',this.value)" style="width:60px;height:40px;border:0;background:none"></label>
+          <label class="field"><span>Color 2</span><input type="color" id="lk-c2" oninput="lkSet('c2',this.value)" style="width:60px;height:40px;border:0;background:none"></label>
+          <label class="field"><span>Color 3</span><input type="color" id="lk-c3" oninput="lkSet('c3',this.value)" style="width:60px;height:40px;border:0;background:none"></label></div>
+        <div class="row" style="justify-content:space-between;margin-top:6px"><span>🎨 Colors slowly change (rainbow drift)</span><button class="switch" id="lk-drift" role="switch" onclick="lkToggle('drift')"></button></div>
+        <label class="field" style="margin-top:10px"><span>Phone size</span>
+          <select class="in" id="lk-size" onchange="lkSet('size',this.value)"><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select></label>
+        <label class="field"><span>Title above the member cards</span><input class="in" id="lk-title" maxlength="60" oninput="lkSet('title',this.value)" placeholder="Talk 1-on-1 with creators & local stars"></label>
+        <label class="field"><span>Line under it <em>· optional</em></span><input class="in" id="lk-sub" maxlength="120" oninput="lkSet('sub',this.value)" placeholder="Tap anyone to see their profile. Online now shows first."></label>
+        <div class="row" style="justify-content:space-between"><span>Show the 3-step “how it works” strip</span><button class="switch" id="lk-steps" role="switch" onclick="lkToggle('steps')"></button></div>
+        <div class="row" style="margin-top:14px"><button class="btn main" onclick="lkSave()">💾 Save look</button><button class="btn" onclick="lkReset()">↺ Default look</button><span class="help" id="lk-status" style="margin:0"></span></div>
+      </div>
+      <div><div id="lk-pv" style="display:flex;align-items:center;justify-content:center;padding:24px;border-radius:14px;background:#08070f;border:1px solid var(--line2)"><div class="lk-phone"><div class="lk-in">Preview</div></div></div>
+        <p class="help" style="text-align:center">Members see changes the next time the page loads.</p></div>
+    </div>
+  </section>
   <section class="card" id="sec-sitebg">
     <h2>🖥️ Main site background <span class="help" style="margin:0;font-weight:500">· what members see behind the app after they sign in</span></h2>
     <div class="lm">
@@ -585,6 +614,31 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
       <button class="btn sm red" id="push-img-x" onclick="pushImgClear()" hidden>Remove picture</button>
     </div>
     <div class="row" style="margin-top:12px"><button class="btn main" onclick="sendPush()">Send to everyone</button><span class="help" id="push-status" style="margin:0"></span></div>
+  </section>
+  <section class="card" id="sec-email">
+    <h2>📧 Email members</h2>
+    <p class="help">One email to every member who has an email address and hasn't turned emails off. It goes out a little at a time so it stays inside your sending limit (Resend's free plan: 100 a day). Every email gets an unsubscribe link automatically.</p>
+    <div id="em-setup" class="help" style="background:rgba(214,177,107,.12);border:1px solid rgba(214,177,107,.4);border-radius:12px;padding:10px 12px" hidden></div>
+    <label class="field"><span>Subject</span><input class="in" id="em-subject" maxlength="120" placeholder="🎤 Tonight 9pm: talk live with Tiara Marie"></label>
+    <label class="field"><span>Big title inside the email <em>· optional, uses the subject if empty</em></span><input class="in" id="em-heading" maxlength="120"></label>
+    <label class="field"><span>Message <em>· leave a blank line between paragraphs</em></span><textarea class="in" id="em-body" rows="6" maxlength="5000" placeholder="She's taking 1-on-1 calls for one hour only…"></textarea></label>
+    <div class="row"><input class="in grow" id="em-btn-text" maxlength="40" placeholder="Button words (e.g. Join the room)"><input class="in grow" id="em-btn-url" placeholder="Button link https://whisperplusme.com/…"></div>
+    <div class="row" style="margin-top:8px"><input class="in grow" id="em-image" placeholder="Picture at the top (optional) https://…"><label class="btn sm" style="cursor:pointer">⬆️ Upload<input type="file" accept="image/*" hidden onchange="emUpload(this.files[0]);this.value=''"></label></div>
+    <div class="row" style="margin-top:12px">
+      <input class="in" id="em-test-to" type="email" placeholder="Test to (your email)" style="max-width:240px">
+      <button class="btn" onclick="emSend(true)">✉️ Send me a test</button>
+      <button class="btn main" onclick="emSend(false)">🚀 Send to all members</button>
+      <span class="help" id="em-status" style="margin:0"></span>
+    </div>
+    <div id="em-campaigns" class="list" style="margin-top:14px"></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">⚙️ Sender settings</summary>
+      <div class="row" style="margin-top:10px"><label class="field grow"><span>From name</span><input class="in" id="em-from-name" maxlength="60" placeholder="Whisper+Me"></label>
+      <label class="field grow"><span>From email <em>· must be on a domain verified in Resend</em></span><input class="in" id="em-from" maxlength="120" placeholder="hello@whisperplusme.com"></label></div>
+      <div class="row"><label class="field grow"><span>Replies go to</span><input class="in" id="em-reply" maxlength="120" placeholder="whisper.me.support@gmail.com"></label>
+      <label class="field" style="width:150px"><span>Max emails a day</span><input class="in" id="em-cap" type="number" min="1" max="100000" placeholder="95"></label></div>
+      <label class="field"><span>Mailing address <em>· required by email law in every marketing email; a P.O. box or business address works</em></span><input class="in" id="em-addr" maxlength="200" placeholder="Whisper+Me · P.O. Box …, Cahokia, IL 62206"></label>
+      <button class="btn main" onclick="emSaveSettings()">💾 Save sender settings</button>
+    </details>
   </section>
   <section class="card">
     <h2>📌 Banner on the site</h2>
@@ -997,9 +1051,9 @@ function start() {
 /* ───────── navigation ───────── */
 const LOADERS = {
   money: () => { loadSales(); loadDisputes(); loadMoney(); loadCoinPurchases(); loadCallLedger(); loadRoomLedger(); loadStripeAccounts(); loadAutoPay(); },
-  landing: () => { ldLoad(false); hiwLoad(); ctLoad(); pzLoad(); },
+  landing: () => { ldLoad(false); hiwLoad(); ctLoad(); pzLoad(); lkLoad(); },
   share: () => shLoad(),
-  announce: () => loadBanners(),
+  announce: () => { loadBanners(); emLoad(); },
   rooms: () => loadPresets(),
   safety: () => { loadReports(); loadSafety(); loadMicLog(); loadOrg(); },
   log: () => listenLog(),
@@ -1428,7 +1482,7 @@ async function loadStripeAccounts() {
 }
 
 /* ───────── landing page manager ───────── */
-const LD_DEFAULT = { mode: "color", playlist: {}, image: "", color: "#0b0b16", color2: "#3a1170", gradient: true, shuffle: false, imageSeconds: 8, overlay: 0.45, showSound: true, headline: "Talk. Go live. Meet up.", subline: "Voice rooms, live mics, 1-on-1 calls and real date nights. Your people are already here." };
+const LD_DEFAULT = { mode: "color", playlist: {}, image: "", color: "#0b0b16", color2: "#3a1170", gradient: true, shuffle: false, imageSeconds: 8, overlay: 0.45, showSound: true, headline: "Your favorite people. One call away.", subline: "Talk 1-on-1 with creators, local stars and real celebrities. Join live voice rooms. Meet up in real life." };
 const ld = { cfg: Object.assign({}, LD_DEFAULT, { playlist: {} }), dirty: false, loadedOnce: false, pv: "phone", pvIdx: 0 };
 /* ───────── 🔗 Share & link previews (landing/share) ─────────
    pages/{key} {title, desc, image}  – fixed pages are written into the HTML by tools/apply-share.js on the next upload; "connect" is read live by the server
@@ -1598,6 +1652,64 @@ async function ctSave() {
   ctLoad();
 }
 function ctReset() { $("ct-email").value = CT_DEFAULT; ctSave(); }
+
+/* ───────── 📧 Email members (functions-nights/blast.js) ───────── */
+async function emCall(d) { const r = await firebase.functions().httpsCallable("adminEmail")(d); return r.data || {}; }
+async function emLoad() {
+  try {
+    const d = await emCall({ op: "status" }), st = d.settings || {};
+    $("em-from-name").value = st.fromName || ""; $("em-from").value = st.fromEmail || ""; $("em-reply").value = st.replyTo || "";
+    $("em-cap").value = st.dailyCap || 95; $("em-addr").value = st.mailingAddress || "";
+    if (!$("em-test-to").value) $("em-test-to").value = (firebase.auth().currentUser || {}).email || "";
+    const warn = [];
+    if (!d.resend) warn.push("⚠️ <b>Resend isn't connected yet</b>, so emails go out from the Gmail account (max 100 a day). Set it up: see <b>EMAIL-SETUP.md</b> in your project folder.");
+    else if (!st.fromEmail) warn.push("⚠️ Add a <b>From email</b> on your verified domain (e.g. hello@whisperplusme.com) in Sender settings.");
+    if (!st.mailingAddress) warn.push("⚠️ Add a <b>mailing address</b> in Sender settings before sending to everyone.");
+    $("em-setup").innerHTML = warn.join("<br>"); $("em-setup").hidden = !warn.length;
+    $("em-campaigns").innerHTML = (d.campaigns || []).map(c => `<div class="item"><div class="grow"><b>${h(c.subject)}</b><div class="help" style="margin:0">${h(c.status)} · ${c.sent} sent${c.failed ? " · " + c.failed + " skipped" : ""}${c.left ? " · " + c.left + " still to go (about " + Math.ceil(c.left / Math.max(1, st.dailyCap || 95)) + " more day(s))" : ""}</div></div>${c.status === "sending" ? `<button class="btn sm" onclick="emAct('pause','${c.id}')">Pause</button>` : c.status === "paused" ? `<button class="btn sm" onclick="emAct('resume','${c.id}')">Resume</button>` : ""}${["sending", "paused"].includes(c.status) ? `<button class="btn sm red" onclick="emAct('cancel','${c.id}')">Stop</button>` : ""}</div>`).join("") || `<div class="empty">No emails sent yet.</div>`;
+  } catch (e) { $("em-setup").hidden = false; $("em-setup").textContent = "Email isn't deployed yet: run ./deploy.sh once, then come back. (" + e.message + ")"; }
+}
+async function emUpload(f) {
+  if (!f) return; $("em-status").textContent = "Uploading…";
+  const ok = await safely(async () => { const ref = storage.ref("notificationImages/email_" + Date.now() + "." + ((f.name.split(".").pop() || "jpg").toLowerCase())); await ref.put(f); $("em-image").value = await ref.getDownloadURL(); }, null, "Upload failed");
+  $("em-status").textContent = ok ? "Picture added" : "";
+}
+function emData() { return { subject: $("em-subject").value.trim(), heading: $("em-heading").value.trim(), body: $("em-body").value.trim(), buttonText: $("em-btn-text").value.trim(), buttonUrl: $("em-btn-url").value.trim(), image: $("em-image").value.trim() }; }
+async function emSend(test) {
+  const d = emData();
+  if (!d.subject || !d.body) { toast("Add a subject and a message", true); return; }
+  if (!test && !await dialog({ title: "Email every member?", html: `<b>${h(d.subject)}</b><br><br>Goes out a little each day until everyone has it. Send yourself a test first if you haven't.`, ok: "Start sending" })) return;
+  $("em-status").textContent = test ? "Sending test…" : "Starting…";
+  const r = await safely(() => emCall(Object.assign({ op: "send", test, testTo: $("em-test-to").value.trim() }, d)), test ? "Test email sent" : "Email started", "Email failed");
+  $("em-status").textContent = !r ? "" : test ? "✅ Test sent to " + r.sentTo : `✅ ${r.sentNow} sent now, ${r.total - r.sentNow} more over the next days`;
+  if (r && !test) emLoad();
+}
+async function emAct(op, id) { await safely(() => emCall({ op, id }), "Done"); emLoad(); }
+async function emSaveSettings() {
+  const r = await safely(() => emCall({ op: "settings", fromName: $("em-from-name").value, fromEmail: $("em-from").value, replyTo: $("em-reply").value, mailingAddress: $("em-addr").value, dailyCap: $("em-cap").value }), "Sender settings saved", "Couldn't save");
+  if (r) emLoad();
+}
+
+/* ───────── ✨ App look (landing/look → read by app.js) ───────── */
+const LK_DEFAULT = { neon: true, speed: 12, c1: "#7b2ff7", c2: "#00e3ae", c3: "#ff3dbe", drift: true, size: "large", title: "Talk 1-on-1 with creators & local stars", sub: "Tap anyone to see their profile. People online now show first.", steps: true };
+let lk = Object.assign({}, LK_DEFAULT);
+function lkPaint() {
+  $("lk-neon").setAttribute("aria-checked", !!lk.neon); $("lk-neon").classList.toggle("on", !!lk.neon);
+  $("lk-drift").setAttribute("aria-checked", !!lk.drift); $("lk-drift").classList.toggle("on", !!lk.drift);
+  $("lk-steps").setAttribute("aria-checked", !!lk.steps); $("lk-steps").classList.toggle("on", !!lk.steps);
+  $("lk-speed").value = lk.speed; $("lk-speed-v").textContent = "· one loop every " + lk.speed + "s";
+  $("lk-c1").value = lk.c1; $("lk-c2").value = lk.c2; $("lk-c3").value = lk.c3; $("lk-size").value = lk.size;
+  if (document.activeElement !== $("lk-title")) $("lk-title").value = lk.title || "";
+  if (document.activeElement !== $("lk-sub")) $("lk-sub").value = lk.sub || "";
+  const pv = $("lk-pv").querySelector(".lk-phone");
+  pv.style.setProperty("--n1", lk.c1); pv.style.setProperty("--n2", lk.c2); pv.style.setProperty("--n3", lk.c3); pv.style.setProperty("--nspeed", lk.speed + "s");
+  pv.classList.toggle("off", !lk.neon); pv.classList.toggle("drift", !!lk.drift);
+}
+async function lkLoad() { try { lk = Object.assign({}, LK_DEFAULT, (await db.ref("landing/look").once("value")).val() || {}); } catch (e) {} lkPaint(); }
+function lkSet(k, v) { lk[k] = v; lkPaint(); }
+function lkToggle(k) { lk[k] = !lk[k]; lkPaint(); }
+async function lkSave() { const ok = await safely(() => db.ref("landing/look").set(Object.assign({}, lk, { title: String(lk.title || "").slice(0, 60), sub: String(lk.sub || "").slice(0, 120), updatedAt: Date.now() })), "App look saved"); if (ok) $("lk-status").textContent = "✅ Saved. Members see it on their next visit."; }
+function lkReset() { lk = Object.assign({}, LK_DEFAULT); lkPaint(); $("lk-status").textContent = "Default look loaded. Tap Save to keep it."; }
 /* ───────── "How Whisper+Me works" button (landing/howItWorks) ───────── */
 const HIW_TOUR = { video: "/media/how-it-works.mp4", poster: "/media/how-it-works.jpg" };
 async function hiwLoad() {

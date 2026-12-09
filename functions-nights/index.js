@@ -4096,9 +4096,20 @@ async function chatPrune() {
       if (!(v && v.seeded)) upd[`chat/${room}/${k}`] = null; // keep the pinned welcome message
     });
   }
+  /* Rate-limit logs only matter for the last hour; drop anything older than a day
+     so they don't pile up forever. */
+  const dayAgo = Date.now() - 864e5;
+  for (const node of ["agoraTokenLog", "checkoutLog"]) {
+    try {
+      const logs = (await rtdb.ref(node).once("value")).val() || {};
+      for (const [uid, entries] of Object.entries(logs)) {
+        for (const k of Object.keys(entries || {})) if (Number(k) < dayAgo) upd[`${node}/${uid}/${k}`] = null;
+      }
+    } catch (e) { logger.warn(`chatPrune: ${node} skipped`, e.message); }
+  }
   const n = Object.keys(upd).length;
   if (n) await rtdb.ref().update(upd);
-  logger.info(`chatPrune removed ${n} old messages`);
+  logger.info(`chatPrune removed ${n} old messages and log entries`);
   return n;
 }
 exports.chatPrune = onSchedule({ schedule: "every 30 minutes", memory: "512MiB" }, chatPrune);
@@ -4106,6 +4117,11 @@ exports.chatPrune = onSchedule({ schedule: "every 30 minutes", memory: "512MiB" 
 // Test hooks (only when running the local test script; never part of a deploy).
 /* 🤝 PARTNER PROGRAM (partners.js): links, sign-ups, commissions, the partner board. */
 const partners = require("./partners")({ db, rtdb, admin, FieldValue, nowTs, ms, fromMs, push, sendEmail, logger, fail, str, APP_URL, getSettings, whisperProfile, ADMIN_UIDS, share });
+/* 📧 Email members (blast.js): Admin → Announce → Email members. */
+const RESEND = defineSecret("RESEND_API_KEY");
+const blast = require("./blast")({ db, rtdb, admin, FieldValue, logger, fail, APP_URL, unsubToken, mailer, MAIL_FROM, RESEND, isAdminReq, ADMIN_UIDS });
+exports.adminEmail = onCall({ secrets: [RESEND, GMAIL_PASS], timeoutSeconds: 300, memory: "512MiB" }, req => blast.action(req));
+exports.emailCampaignWorker = onSchedule({ schedule: "every 60 minutes", secrets: [RESEND, GMAIL_PASS], timeoutSeconds: 300, memory: "512MiB" }, () => blast.work());
 exports.partnerGo = onRequest({ cors: false }, (req, res) => partners.go(req, res));
 exports.partnerApply = onCall(async req => { const uid = requireUser(req); needVerifiedEmail(req, "your partner earnings"); return partners.apply(uid, req.data || {}, req.auth.token.email || ""); });
 exports.partnerMe = onCall(async req => { const uid = requireUser(req); return partners.me(uid); });
@@ -4189,5 +4205,5 @@ exports.partnerAttach = onValueCreated({ ref: "/userSrc/{uid}", region: "us-cent
 });
 
 if (process.env.DATES_TEST) {
-  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
+  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, blast: () => blast, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
 }

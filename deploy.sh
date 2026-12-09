@@ -26,12 +26,22 @@ if [ "$GHONLY" = 0 ]; then
   node tools/apply-share.js   # link previews you set in Admin → 🔗 Share
   node tools/stamp-assets.js
 
+  # 📧 Email members uses Resend. The secret has to exist before the server deploys.
+  if ! firebase functions:secrets:access RESEND_API_KEY >/dev/null 2>&1; then
+    echo ""
+    echo "📧 One-time setup for 'Email members': paste your Resend API key (starts with re_)."
+    echo "   No key yet? Just press Enter. Emails will use Gmail (100 a day) until you add one with:"
+    echo "   firebase functions:secrets:set RESEND_API_KEY"
+    read -r -p "   Resend API key: " RK || true
+    printf '%s' "${RK:-none}" | firebase functions:secrets:set RESEND_API_KEY --data-file=- >/dev/null
+  fi
+
   echo "▶ Deploying the site, rules, indexes and server…"
   firebase deploy --only database,firestore,storage,hosting,functions:nights
 
   if [ "$MONEY" = 1 ]; then
     echo "▶ Updating the main app's money functions (calls, member rooms, coin purchases, account deletion)…"
-    firebase deploy --only functions:default:startCall,functions:default:completeCallPayout,functions:default:stripeWebhook,functions:default:joinMemberRoom,functions:default:processMemberRoomEarnings,functions:default:deleteAccount,functions:default:createCoinCheckout,functions:default:createStripeConnectLink
+    firebase deploy --only functions:default:startCall,functions:default:completeCallPayout,functions:default:stripeWebhook,functions:default:joinMemberRoom,functions:default:processMemberRoomEarnings,functions:default:deleteAccount,functions:default:createCoinCheckout,functions:default:createStripeConnectLink,functions:default:cleanupStalePresence
   fi
 
   if [ "$AGORA" = 1 ]; then
