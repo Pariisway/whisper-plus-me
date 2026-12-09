@@ -619,7 +619,21 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
     <h2>📧 Email members</h2>
     <p class="help">One email to every member who has an email address and hasn't turned emails off. It goes out a little at a time so it stays inside your sending limit (Resend's free plan: 100 a day). Every email gets an unsubscribe link automatically.</p>
     <div id="em-setup" class="help" style="background:rgba(214,177,107,.12);border:1px solid rgba(214,177,107,.4);border-radius:12px;padding:10px 12px" hidden></div>
-    <label class="field"><span>Subject</span><input class="in" id="em-subject" maxlength="120" placeholder="🎤 Tonight 9pm: talk live with Tiara Marie"></label>
+    <div class="field"><span>Start from a ready-made message <em>· then change anything</em></span>
+      <div class="row" id="em-tpls" style="flex-wrap:wrap;gap:6px"></div></div>
+    <label class="field"><span>Who gets it</span>
+      <div class="row"><select class="in grow" id="em-aud" onchange="emCount()">
+        <option value="all">Everyone</option>
+        <option value="away7">People who haven't been on in 7+ days</option>
+        <option value="away30">People who haven't been on in 30+ days</option>
+        <option value="new7">New people (joined in the last 7 days)</option>
+        <option value="nophoto">People missing a photo or bio</option>
+        <option value="nocall">People who have never had a call</option>
+        <option value="creators">Creators (people who've earned money)</option>
+        <option value="online">People online right now</option>
+      </select><span class="pill" id="em-aud-n" style="white-space:nowrap">…</span></div></label>
+    <p class="help" style="margin:0 0 6px">💡 Type <b>{name}</b> anywhere and each person sees their own first name: “Hey {name},” → “Hey Tiara,”. People with no name get “Hey there,”.</p>
+    <label class="field"><span>Subject</span><input class="in" id="em-subject" maxlength="120" placeholder="{name}, Tiara Marie is live tonight at 9"></label>
     <label class="field"><span>Big title inside the email <em>· optional, uses the subject if empty</em></span><input class="in" id="em-heading" maxlength="120"></label>
     <label class="field"><span>Message <em>· leave a blank line between paragraphs</em></span><textarea class="in" id="em-body" rows="6" maxlength="5000" placeholder="She's taking 1-on-1 calls for one hour only…"></textarea></label>
     <div class="row"><input class="in grow" id="em-btn-text" maxlength="40" placeholder="Button words (e.g. Join the room)"><input class="in grow" id="em-btn-url" placeholder="Button link https://whisperplusme.com/…"></div>
@@ -1212,7 +1226,7 @@ function renderPeople() {
   rows.sort((a, b) => ((b[1].online ? 1 : 0) - (a[1].online ? 1 : 0)) || ((b[1].lastSeen || 0) - (a[1].lastSeen || 0)));
   const total = rows.length; rows = rows.slice(0, 60);
   $("people-list").innerHTML = uvBar + (rows.length ? rows.map(([uid, u]) => `<div class="item">${ava(u)}<div class="who"><b>${h(u.name || "(no name)")} ${u.online ? `<span class="pill on">Online</span>` : ""} ${u.banned ? `<span class="pill bad">Banned</span>` : ""}</b><span>${h(emailOf(uid) || uid)} · 🪙 ${Number(u.coins || 0)} · ${money(u.earnings)} earned · seen ${ago(u.lastSeen)}</span></div>
-    <div class="acts"><button class="btn sm" onclick="person(${j(uid)})">Open</button><button class="btn sm teal" onclick="setCoins(${j(uid)})">🪙 Coins</button></div></div>`).join("") + (total > 60 ? `<div class="empty">Showing 60 of ${total}. Search to narrow it down.</div>` : "") : `<div class="empty">Nobody matches.</div>`);
+    <div class="acts"><button class="btn sm" onclick="person(${j(uid)})">Open</button>${emailOf(uid) ? `<button class="btn sm" onclick="emOne(${j(uid)})">✉️ Email</button>` : ""}<button class="btn sm teal" onclick="setCoins(${j(uid)})">🪙 Coins</button></div></div>`).join("") + (total > 60 ? `<div class="empty">Showing 60 of ${total}. Search to narrow it down.</div>` : "") : `<div class="empty">Nobody matches.</div>`);
 }
 function person(uid) {
   const u = S.users[uid] || {};
@@ -1222,6 +1236,7 @@ function person(uid) {
     <table>${rows.map(r => `<tr><td style="color:var(--muted)">${r[0]}</td><td style="word-break:break-all">${h(r[1])}</td></tr>`).join("")}</table>
     <div class="acts" style="justify-content:flex-start">
       <a class="btn sm" href="/u/${encodeURIComponent(uid)}" target="_blank" rel="noopener">View profile ↗</a>
+      ${emailOf(uid) ? `<button class="btn sm main" onclick="emOne(${j(uid)})">✉️ Email them</button>` : ""}
       <button class="btn sm teal" onclick="setCoins(${j(uid)})">🪙 Set coins</button>
       <button class="btn sm" onclick="closeModal();modModal(${j(uid)})">🛡️ Make moderator</button>
       ${u.banned ? `<button class="btn sm teal" onclick="ban(${j(uid)},false)">Unban</button>` : `<button class="btn sm red" onclick="ban(${j(uid)},true)">🚫 Ban</button>`}
@@ -1656,6 +1671,8 @@ function ctReset() { $("ct-email").value = CT_DEFAULT; ctSave(); }
 /* ───────── 📧 Email members (functions-nights/blast.js) ───────── */
 async function emCall(d) { const r = await firebase.functions().httpsCallable("adminEmail")(d); return r.data || {}; }
 async function emLoad() {
+  if (!$("em-tpls").children.length) emTplPaint();
+  emCount();
   try {
     const d = await emCall({ op: "status" }), st = d.settings || {};
     $("em-from-name").value = st.fromName || ""; $("em-from").value = st.fromEmail || ""; $("em-reply").value = st.replyTo || "";
@@ -1666,7 +1683,7 @@ async function emLoad() {
     else if (!st.fromEmail) warn.push("⚠️ Add a <b>From email</b> on your verified domain (e.g. hello@whisperplusme.com) in Sender settings.");
     if (!st.mailingAddress) warn.push("⚠️ Add a <b>mailing address</b> in Sender settings before sending to everyone.");
     $("em-setup").innerHTML = warn.join("<br>"); $("em-setup").hidden = !warn.length;
-    $("em-campaigns").innerHTML = (d.campaigns || []).map(c => `<div class="item"><div class="grow"><b>${h(c.subject)}</b><div class="help" style="margin:0">${h(c.status)} · ${c.sent} sent${c.failed ? " · " + c.failed + " skipped" : ""}${c.left ? " · " + c.left + " still to go (about " + Math.ceil(c.left / Math.max(1, st.dailyCap || 95)) + " more day(s))" : ""}</div></div>${c.status === "sending" ? `<button class="btn sm" onclick="emAct('pause','${c.id}')">Pause</button>` : c.status === "paused" ? `<button class="btn sm" onclick="emAct('resume','${c.id}')">Resume</button>` : ""}${["sending", "paused"].includes(c.status) ? `<button class="btn sm red" onclick="emAct('cancel','${c.id}')">Stop</button>` : ""}</div>`).join("") || `<div class="empty">No emails sent yet.</div>`;
+    $("em-campaigns").innerHTML = (d.campaigns || []).map(c => `<div class="item"><div class="grow"><b>${h(c.subject)}</b><div class="help" style="margin:0">${h(c.status)} · ${h(({ all: "everyone", away7: "away 7+ days", away30: "away 30+ days", new7: "new people", nophoto: "missing photo/bio", nocall: "never had a call", creators: "creators", online: "online" })[c.audience] || "everyone")} · ${c.sent} sent${c.failed ? " · " + c.failed + " skipped" : ""}${c.left ? " · " + c.left + " still to go (about " + Math.ceil(c.left / Math.max(1, st.dailyCap || 95)) + " more day(s))" : ""}</div></div>${c.status === "sending" ? `<button class="btn sm" onclick="emAct('pause','${c.id}')">Pause</button>` : c.status === "paused" ? `<button class="btn sm" onclick="emAct('resume','${c.id}')">Resume</button>` : ""}${["sending", "paused"].includes(c.status) ? `<button class="btn sm red" onclick="emAct('cancel','${c.id}')">Stop</button>` : ""}</div>`).join("") || `<div class="empty">No emails sent yet.</div>`;
   } catch (e) { $("em-setup").hidden = false; $("em-setup").textContent = "Email isn't deployed yet: run ./deploy.sh once, then come back. (" + e.message + ")"; }
 }
 async function emUpload(f) {
@@ -1674,13 +1691,72 @@ async function emUpload(f) {
   const ok = await safely(async () => { const ref = storage.ref("notificationImages/email_" + Date.now() + "." + ((f.name.split(".").pop() || "jpg").toLowerCase())); await ref.put(f); $("em-image").value = await ref.getDownloadURL(); }, null, "Upload failed");
   $("em-status").textContent = ok ? "Picture added" : "";
 }
+/* Ready-made messages. {name} becomes each person's first name. */
+const EM_TPL = [
+  { k: "comeback", label: "👋 We miss you", aud: "away7", subject: "{name}, it's been a minute 👀", heading: "Hey {name}, come say hi", body: "It's been a while since you stopped by Whisper+Me, and a lot is happening.\n\nPeople are on the live mics every night, and creators are taking 1-on-1 calls. Your profile is still waiting for you.\n\nCome through tonight, even for 5 minutes.", buttonText: "Open Whisper+Me", buttonUrl: "https://whisperplusme.com/" },
+  { k: "profile", label: "📸 Finish your profile", aud: "nophoto", subject: "{name}, add a photo so people can find you", heading: "Hey {name}, you're almost set", body: "Profiles with a photo and a short bio get way more people stopping by to talk.\n\nIt takes one minute: open Whisper+Me, tap 👤 Profile, add a photo and one line about you.", buttonText: "Finish my profile", buttonUrl: "https://whisperplusme.com/" },
+  { k: "live", label: "🎤 Someone's live tonight", aud: "all", subject: "Tonight at 9: [name] is live on Whisper+Me", heading: "Hey {name}, you're invited", body: "[Name] is going live tonight at 9pm (Central). Hop in the room, say hi on the mic, or book a 1-on-1 call.\n\nSpots for calls go fast.", buttonText: "Join the room", buttonUrl: "https://whisperplusme.com/" },
+  { k: "welcome", label: "🎉 Welcome", aud: "new7", subject: "Welcome to Whisper+Me, {name} 💜", heading: "Welcome in, {name}", body: "Glad you're here. Three things to try first:\n\n1. Add a photo in 👤 Profile so people know who they're talking to.\n2. Pop into Chat and say hi in General.\n3. Find someone on the Phone screen and tap Call.\n\nQuestions? Just reply to this email. It comes straight to me.", buttonText: "Let's go", buttonUrl: "https://whisperplusme.com/" },
+  { k: "earn", label: "💰 Get paid to talk", aud: "nocall", subject: "{name}, you can get paid for your time", heading: "Turn on calls and earn", body: "On Whisper+Me, people pay coins to call you, and you keep $2 of every $3 coin.\n\nSet your price in 👤 Profile → Calls, then share your profile link on Instagram or TikTok. Your followers can call you right from it.", buttonText: "Set up my calls", buttonUrl: "https://whisperplusme.com/" },
+  { k: "mg", label: "⭐ Meet & greet", aud: "all", subject: "Meet [name] in person: tickets are open", heading: "Hey {name}, this one's real life", body: "[Name] is hosting a meet & greet on [day] at [place]. Only [number] spots.\n\nGrab yours on the M&G tab before they're gone.", buttonText: "See the M&G", buttonUrl: "https://whisperplusme.com/" }
+];
+function emTplPaint() {
+  $("em-tpls").innerHTML = EM_TPL.map(t => `<button class="btn sm" type="button" onclick="emTpl('${t.k}')">${h(t.label)}</button>`).join("");
+}
+async function emTpl(k) {
+  const t = EM_TPL.find(x => x.k === k); if (!t) return;
+  if (($("em-subject").value || $("em-body").value) && !await dialog({ title: "Replace your message?", body: "What you've written will be swapped for the “" + t.label + "” message.", ok: "Replace" })) return;
+  $("em-subject").value = t.subject; $("em-heading").value = t.heading; $("em-body").value = t.body;
+  $("em-btn-text").value = t.buttonText; $("em-btn-url").value = t.buttonUrl; $("em-aud").value = t.aud; emCount();
+  if (/\[/.test(t.subject + t.body)) toast("Fill in the parts in [brackets] before sending");
+}
+let emCountSeq = 0;
+async function emCount() {
+  const seq = ++emCountSeq, aud = $("em-aud").value; $("em-aud-n").textContent = "counting…";
+  try { const d = await emCall({ op: "count", audience: aud }); if (seq === emCountSeq) $("em-aud-n").textContent = d.count + (d.count === 1 ? " person" : " people"); }
+  catch (e) { if (seq === emCountSeq) $("em-aud-n").textContent = "?"; }
+}
+/* ✉️ Email one member (People tab / Open). */
+function emOne(uid) {
+  const u = S.users[uid] || {}, first = String(u.name || "").trim().split(/\s+/)[0] || "";
+  openModal(`<h3>✉️ Email ${h(u.name || "this member")}</h3>
+    <div class="help" style="margin:0 0 10px">To <b>${h(emailOf(uid))}</b>. It comes from your support address, and their reply lands in your support inbox.</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <button class="btn sm" type="button" onclick="emOneTpl('hi')">👋 Personal hello</button>
+      <button class="btn sm" type="button" onclick="emOneTpl('host')">⭐ Ask them to host</button>
+      <button class="btn sm" type="button" onclick="emOneTpl('help')">🛟 Need help?</button>
+    </div>
+    <input class="in" id="eo-subject" maxlength="120" placeholder="Subject" style="margin-bottom:8px">
+    <textarea class="in" id="eo-body" rows="7" maxlength="5000" placeholder="Hey ${h(first || "{name}")}, …"></textarea>
+    <div class="row" style="margin-top:8px"><input class="in grow" id="eo-btn-text" maxlength="40" placeholder="Button words (optional)"><input class="in grow" id="eo-btn-url" placeholder="Button link https://…"></div>
+    <div class="acts"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn main" id="eo-send" onclick="emOneSend(${j(uid)})">Send</button></div>`);
+  $("eo-subject").focus();
+}
+function emOneTpl(k) {
+  const T = {
+    hi: ["Quick hello from Whisper+Me", "Hey {name},\n\nThis is Paris, I run Whisper+Me. I just wanted to say thanks for joining and see how it's going so far.\n\nIs there anything that's confusing, or anything you wish the site did? Just hit reply. I read every one."],
+    host: ["{name}, want to host on Whisper+Me?", "Hey {name},\n\nI've been seeing you around and I think people would love to talk with you. Would you be up for going live on the mic one night, or turning on paid 1-on-1 calls?\n\nYou set your own price and keep $2 of every $3 coin. I'll help you set it up and promote it. Just reply and let me know."],
+    help: ["Need a hand with anything?", "Hey {name},\n\nI noticed you signed up but haven't been back in a while. Did something not work, or was something confusing?\n\nReply and tell me. I'll fix it or walk you through it."]
+  }[k];
+  $("eo-subject").value = T[0]; $("eo-body").value = T[1];
+}
+async function emOneSend(uid) {
+  const d = { op: "one", uid, subject: $("eo-subject").value.trim(), body: $("eo-body").value.trim(), buttonText: $("eo-btn-text").value.trim(), buttonUrl: $("eo-btn-url").value.trim() };
+  if (!d.subject || !d.body) { toast("Add a subject and a message", true); return; }
+  $("eo-send").disabled = true; $("eo-send").textContent = "Sending…";
+  const r = await safely(() => emCall(d), "Email sent to " + nm(uid), "Email failed");
+  if (r) { logAct("Emailed " + nm(uid) + ": " + d.subject); closeModal(); }
+  else { $("eo-send").disabled = false; $("eo-send").textContent = "Send"; }
+}
 function emData() { return { subject: $("em-subject").value.trim(), heading: $("em-heading").value.trim(), body: $("em-body").value.trim(), buttonText: $("em-btn-text").value.trim(), buttonUrl: $("em-btn-url").value.trim(), image: $("em-image").value.trim() }; }
 async function emSend(test) {
   const d = emData();
   if (!d.subject || !d.body) { toast("Add a subject and a message", true); return; }
-  if (!test && !await dialog({ title: "Email every member?", html: `<b>${h(d.subject)}</b><br><br>Goes out a little each day until everyone has it. Send yourself a test first if you haven't.`, ok: "Start sending" })) return;
+  const audLabel = $("em-aud").selectedOptions[0].textContent, audN = $("em-aud-n").textContent;
+  if (!test && !await dialog({ title: "Send this email?", html: `<b>${h(d.subject)}</b><br>To: ${h(audLabel)} (${h(audN)})<br><br>It goes out a little each day until everyone has it. Send yourself a test first if you haven't.`, ok: "Start sending" })) return;
   $("em-status").textContent = test ? "Sending test…" : "Starting…";
-  const r = await safely(() => emCall(Object.assign({ op: "send", test, testTo: $("em-test-to").value.trim() }, d)), test ? "Test email sent" : "Email started", "Email failed");
+  if (!test && /\[[^\]]+\]/.test(d.subject + d.body)) { toast("Fill in the parts in [brackets] first", true); return; }
+  const r = await safely(() => emCall(Object.assign({ op: "send", test, audience: $("em-aud").value, testTo: $("em-test-to").value.trim() }, d)), test ? "Test email sent" : "Email started", "Email failed");
   $("em-status").textContent = !r ? "" : test ? "✅ Test sent to " + r.sentTo : `✅ ${r.sentNow} sent now, ${r.total - r.sentNow} more over the next days`;
   if (r && !test) emLoad();
 }

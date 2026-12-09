@@ -56,7 +56,8 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
     const msgs = [];
     for (const r of list) {
       const unsub = r.uid ? `${APP_URL}/email-prefs?u=${encodeURIComponent(r.uid)}&t=${await unsubToken(r.uid)}` : "";
-      msgs.push({ from, to: [r.to], subject: c.subject, html: html(c, st, unsub), text: text(c, st, unsub), reply_to: replyTo,
+      const m = personalize(c, r.name);
+      msgs.push({ from, to: [r.to], subject: m.subject, html: html(m, st, unsub), text: text(m, st, unsub), reply_to: replyTo,
         headers: unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined });
     }
     if (process.env.DATES_TEST) { (global.__blastSent ||= []).push(...msgs); return { sent: msgs.length, failed: 0 }; }
@@ -78,20 +79,60 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
     return { sent, failed };
   }
 
-  /** Every member with a real email who hasn't turned emails off. */
-  async function audience() {
-    const off = (await rtdb.ref("userPrivate").once("value")).val() || {};
-    const out = []; let token;
+  /* {name} / {first} → the member's first name ("there" if they have none). */
+  function firstName(n) {
+    const f = String(n || "").trim().split(/\s+/)[0] || "";
+    return /^(user|guest|anonymous|whisper)$/i.test(f) ? "" : f.slice(0, 30);
+  }
+  function personalize(c, name) {
+    const f = firstName(name);
+    const sub = t => {
+      t = String(t || "");
+      if (f) return t.replace(/\{(name|first)\}/gi, f);
+      return t
+        .replace(/,\s*\{(name|first)\}/gi, "")                                   // "Come say hi, {name}." → "Come say hi."
+        .replace(/^\{(name|first)\}\s*[,!:]?\s*(.)/gm, (m, k, ch) => ch.toUpperCase()) // "{name}, Tiara is live" → "Tiara is live"
+        .replace(/\{(name|first)\}/gi, "there");                                  // "Hey {name}," → "Hey there,"
+    };
+    return { ...c, subject: sub(c.subject), heading: sub(c.heading), body: sub(c.body) };
+  }
+
+  /* Who an email goes to. Everyone below has a real email and hasn't turned emails off.
+       all      everyone
+       away7    hasn't been on in 7+ days      away30  hasn't been on in 30+ days
+       new7     joined in the last 7 days      nophoto  no profile photo or no bio yet
+       nocall   never made or taken a call     creators has earned money (hosts / callers)
+       online   on the site right now */
+  const AUDIENCES = ["all", "away7", "away30", "new7", "nophoto", "nocall", "creators", "online"];
+  async function audience(kind) {
+    kind = AUDIENCES.includes(kind) ? kind : "all";
+    const [privSnap, usersSnap] = await Promise.all([rtdb.ref("userPrivate").once("value"), kind === "all" ? null : rtdb.ref("users").once("value")]);
+    const off = privSnap.val() || {}, users = usersSnap ? (usersSnap.val() || {}) : {};
+    const now = Date.now(), out = []; let token;
     do {
       const page = await admin.auth().listUsers(1000, token);
       for (const u of page.users) {
         if (!u.email || u.disabled || !EMAIL_RE.test(u.email)) continue;
         if (off[u.uid] && off[u.uid].emailOff === true) continue;
+        const p = users[u.uid] || {};
+        if (p.banned) continue;
+        const seen = Number(p.lastSeen) || Date.parse((u.metadata || {}).lastSignInTime || "") || 0;
+        const joined = Number(p.createdAt) || Date.parse((u.metadata || {}).creationTime || "") || 0;
+        if (kind === "away7" && !(seen && now - seen > 7 * 864e5)) continue;
+        if (kind === "away30" && !(seen && now - seen > 30 * 864e5)) continue;
+        if (kind === "new7" && !(joined && now - joined < 7 * 864e5)) continue;
+        if (kind === "nophoto" && p.photo && p.bio) continue;
+        if (kind === "nocall" && Number(p.calls || 0) > 0) continue;
+        if (kind === "creators" && !(Number(p.earnings || 0) > 0 || Number(p.totalEarned || 0) > 0)) continue;
+        if (kind === "online" && p.online !== true) continue;
         out.push(u.uid);
       }
       token = page.pageToken;
     } while (token);
     return out;
+  }
+  async function nameFor(uid) {
+    try { return String((await rtdb.ref(`users/${uid}/name`).once("value")).val() || ""); } catch (e) { return ""; }
   }
   async function emailFor(uid) {
     try { const e = (await rtdb.ref(`userPrivate/${uid}/email`).once("value")).val(); if (e && EMAIL_RE.test(e)) return e; } catch (e) { /* next */ }
@@ -117,7 +158,7 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
       const c = d.data(), pending = (c.pending || []).slice();
       const take = pending.splice(0, Math.min(room, 200));
       const list = [];
-      for (const uid of take) { const to = await emailFor(uid); if (to) list.push({ uid, to }); }
+      for (const uid of take) { const to = await emailFor(uid); if (to) list.push({ uid, to, name: await nameFor(uid) }); }
       const r = list.length ? await deliver(c, st, list) : { sent: 0, failed: 0 };
       await countToday(r.sent);
       total += r.sent;
@@ -141,12 +182,33 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
       const st = await settings();
       const list = await db.collection("emailCampaigns").orderBy("createdAt", "desc").limit(10).get();
       return { settings: st, resend: !!resendKey(), roomToday: await roomToday(st),
-        campaigns: list.docs.map(x => { const c = x.data(); return { id: x.id, subject: c.subject, status: c.status, sent: c.sent || 0, failed: c.failed || 0, left: (c.pending || []).length, createdAt: c.createdAt }; }) };
+        campaigns: list.docs.map(x => { const c = x.data(); return { id: x.id, subject: c.subject, audience: c.audience || "all", status: c.status, sent: c.sent || 0, failed: c.failed || 0, left: (c.pending || []).length, createdAt: c.createdAt }; }) };
     }
     if (a.op === "cancel" || a.op === "pause" || a.op === "resume") {
       const ref = db.doc(`emailCampaigns/${s(a.id, 64)}`);
       await ref.update({ status: a.op === "cancel" ? "canceled" : a.op === "pause" ? "paused" : "sending" });
       return { ok: true };
+    }
+    if (a.op === "count") {
+      const ids = await audience(a.audience);
+      return { count: ids.filter(u => !ADMIN_UIDS.includes(u)).length };
+    }
+    if (a.op === "one") {
+      /* A personal email to one member, from your support address. */
+      const uid = s(a.uid, 128);
+      const c = { subject: s(a.subject, 120), heading: s(a.heading, 120), body: s(a.body, 5000), buttonText: s(a.buttonText, 40), buttonUrl: s(a.buttonUrl, 500) };
+      if (!uid || !c.subject || !c.body) fail("invalid-argument", "Add a subject and a message.");
+      if (c.buttonUrl && !/^https:\/\//.test(c.buttonUrl)) fail("invalid-argument", "The button link has to start with https://");
+      const to = await emailFor(uid);
+      if (!to) fail("failed-precondition", "This member has no email on file.");
+      const st = await settings();
+      if ((await roomToday(st)) <= 0) fail("resource-exhausted", "You've hit today's email limit (Sender settings → Max emails a day). Try again tomorrow.");
+      const r = await deliver(c, st, [{ uid, to, name: await nameFor(uid) }]);
+      if (!r.sent) fail("unavailable", resendKey() ? "Resend didn't accept it. Check the 'from' email in Sender settings." : "The email didn't send.");
+      await countToday(1);
+      await rtdb.ref(`userPrivate/${uid}/lastAdminEmail`).set({ at: Date.now(), subject: c.subject }).catch(() => {});
+      await db.collection("adminLog").add({ by: req.auth.uid, byEmail: req.auth.token.email || "", action: "emailOne", target: uid, detail: c.subject, at: FieldValue.serverTimestamp() });
+      return { ok: true, sentTo: to };
     }
     if (a.op === "send") {
       const c = { subject: s(a.subject, 120), heading: s(a.heading, 120), body: s(a.body, 5000), buttonText: s(a.buttonText, 40), buttonUrl: s(a.buttonUrl, 500), image: s(a.image, 500) };
@@ -157,16 +219,17 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
       if (a.test) {
         const to = s(a.testTo, 120) || (req.auth.token.email || "");
         if (!EMAIL_RE.test(to)) fail("invalid-argument", "Add an email to send the test to.");
-        const r = await deliver({ ...c, subject: "[TEST] " + c.subject }, st, [{ uid: req.auth.uid, to }]);
+        const r = await deliver({ ...c, subject: "[TEST] " + c.subject }, st, [{ uid: req.auth.uid, to, name: await nameFor(req.auth.uid) }]);
         if (!r.sent) fail("unavailable", resendKey() ? "Resend didn't accept it. Check that the 'from' email's domain is verified in Resend." : "The email didn't send. Set up Resend (see the steps on this card).");
         return { ok: true, sentTo: to };
       }
       if (!st.mailingAddress) fail("failed-precondition", "Add a mailing address first (email law needs one in every marketing email). A P.O. box works.");
       const recent = await db.collection("emailCampaigns").where("createdAt", ">", Date.now() - 10 * 60000).limit(1).get();
       if (!recent.empty) fail("resource-exhausted", "You just started an email. Wait 10 minutes before starting another.");
-      const pending = (await audience()).filter(u => !ADMIN_UIDS.includes(u) || a.includeMe);
+      const pending = (await audience(a.audience)).filter(u => !ADMIN_UIDS.includes(u) || a.includeMe);
+      if (!pending.length) fail("failed-precondition", "Nobody matches that group right now.");
       if (pending.length > 20000) fail("failed-precondition", "That's more than 20,000 people. Ask Claude to switch this to Resend's broadcast lists.");
-      const ref = await db.collection("emailCampaigns").add({ ...c, status: "sending", pending, total: pending.length, sent: 0, failed: 0, createdAt: Date.now(), by: req.auth.uid });
+      const ref = await db.collection("emailCampaigns").add({ ...c, audience: AUDIENCES.includes(a.audience) ? a.audience : "all", status: "sending", pending, total: pending.length, sent: 0, failed: 0, createdAt: Date.now(), by: req.auth.uid });
       await db.collection("adminLog").add({ by: req.auth.uid, byEmail: req.auth.token.email || "", action: "emailCampaign", target: ref.id, detail: `${c.subject} → ${pending.length} people`, at: FieldValue.serverTimestamp() });
       const first = await work();
       return { ok: true, id: ref.id, total: pending.length, sentNow: first, perDay: (await settings()).dailyCap, resend: !!resendKey() };
@@ -174,5 +237,5 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
     fail("invalid-argument", "Unknown action.");
   }
 
-  return { action, work, html };
+  return { action, work, html, personalize };
 };

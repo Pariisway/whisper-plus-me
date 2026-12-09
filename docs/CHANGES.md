@@ -12,6 +12,14 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## ✉️ Reaching members (Dec 9, latest)
+
+- **✉️ Email one person:** People tab → **✉️ Email** on any member, or **Open → ✉️ Email them**. It comes from your support address, and replies land in your support inbox. Quick starters: Personal hello, Ask them to host, Need help?
+- **{name} in emails:** type `{name}` and each person sees their own first name. People with no real name get "there" ("Hey there,"). A dangling "{name}," is just dropped.
+- **Pick who gets it:** everyone; people away 7+ or 30+ days; new people (last 7 days); people missing a photo or bio; people who've never had a call; creators; people online right now. It shows how many people match before you send.
+- **Ready-made messages:** We miss you, Finish your profile, Someone's live tonight, Welcome, Get paid to talk, Meet & greet. Each one also picks the right group. Parts in [brackets] must be filled in before it will send to everyone.
+- Banned members never get mass emails.
+
 ## 🛡️ Security + bill protection, ✨ new look, 📧 email members (Dec 2026, latest)
 
 Deploy with **`./update.sh "Security, new look, email members" --money`**. The `--money` part is needed this time because two fixes live in the main functions.

@@ -1526,6 +1526,18 @@ async function test(name, fn) {
     const st = await call("adminEmail", A, { op: "status" });
     assert.strictEqual(st.campaigns[0].status, "done");
     assert.strictEqual(st.campaigns[0].sent, 130);
+    // personal email to one member, with their first name filled in
+    await fa.database().ref("users/bm5").set({ name: "Tiara Marie", lastSeen: Date.now() - 40 * 864e5 });
+    global.__blastSent = [];
+    await assert.rejects(call("adminEmail", "bm1", { op: "one", uid: "bm5", subject: "Hi", body: "x" }), /Admins only/);
+    const one = await call("adminEmail", A, { op: "one", uid: "bm5", subject: "Hey {name}", body: "We miss you, {name}!" });
+    assert.strictEqual(one.sentTo, "bm5@x.com");
+    assert.strictEqual(global.__blastSent.length, 1);
+    assert.strictEqual(global.__blastSent[0].subject, "Hey Tiara");
+    assert.ok(/We miss you, Tiara!/.test(global.__blastSent[0].text));
+    // groups: only bm5 has been away 30+ days
+    const away = await call("adminEmail", A, { op: "count", audience: "away30" });
+    assert.strictEqual(away.count, 1);
     fa.__auth.__list = prevList;
   });
   await test("Landing counter and chat cleanup keep the site fast", async () => {
