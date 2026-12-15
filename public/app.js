@@ -728,12 +728,12 @@ function deviceContent(type, i){
    sits one step LEFT of phone(0) rather than three steps right. */
 /* Order the screens appear in (menu, swipes, carousel). The numbers are the
    screen ids used everywhere else: 0 Phone, 1 Chat, 2 Map, 3 Profile, 4 Dates, 5 Live.
-   Live sits right after M&G; Dates between Chat and Live. Admin can hide Live
+   Order: Phone · Chat · Live · M&G · Map · Profile. Admin can hide Live
    (Admin → Live now → "Show the 🔴 Live tab in the app"). */
-var SCREEN_ORDER = [0, 1, 4, 5, 2, 3];
+var SCREEN_ORDER = [0, 1, 5, 4, 2, 3];
 function setLiveTab(on){
   var has = screens.indexOf("live") === 5;
-  if(on && !has){ screens.push("live"); SCREEN_ORDER = [0, 1, 4, 5, 2, 3]; }
+  if(on && !has){ screens.push("live"); SCREEN_ORDER = [0, 1, 5, 4, 2, 3]; }
   if(!on && has){ screens.pop(); SCREEN_ORDER = [0, 1, 4, 2, 3]; if(active === 5) active = 0; }
   return on !== has;
 }
@@ -1217,6 +1217,12 @@ function render(){
   if(!app) return;
 
   if(!currentUser){
+    /* Refresh while signed in: Firebase takes a moment to remember you. Show a quiet loading
+       screen instead of flashing the sign-in page first (we know you were signed in last time). */
+    if(!window.__authReady && wasSignedIn()){
+      if(!document.getElementById("wpmBoot")) app.innerHTML = "<div id='wpmBoot' class='wpm-boot' aria-label='Loading'><div class='wpm-boot-ring'></div></div>";
+      return;
+    }
     app.innerHTML = renderLoginPage();
     if(window.Landing) window.Landing.mount();
     /* hide members when logged out */
@@ -3687,8 +3693,13 @@ window.signInWithGoogle = function(){
     });
 };
 
+function wasSignedIn(){ try{ return localStorage.getItem("wpmIn") === "1"; }catch(e){ return false; } }
+/* If Firebase is ever slow to answer, don't leave people on the loading screen. */
+setTimeout(function(){ if(!window.__authReady){ window.__authReady = true; if(!currentUser) render(); } }, 5000);
 firebase.auth().onAuthStateChanged(async function(user){
   currentUser = user;
+  window.__authReady = true;
+  try{ if(user) localStorage.setItem("wpmIn", "1"); else localStorage.removeItem("wpmIn"); }catch(e){}
   /* 🤝 Partners: their code is added to every link they share (see wpmShareTag). */
   window.__myPartnerCode = "";
   /* back from the "verify your email" link */
@@ -3886,15 +3897,28 @@ function liveSoonPill(uid, v){
     + "<span class='lv-tx'><b>" + sanitize(v.name || "Creator") + "</b><span>" + sanitize(v.title || "Going live soon") + "</span></span>"
     + "<span class='lv-meta'><small class='lv-when'>" + liveWhen(v.at) + "</small></span></a>";
 }
+/* A video from "While nobody's live": YouTube shows its own thumbnail, others a colored tile. */
+function liveVideoThumb(url){
+  var m = String(url || "").match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{6,20})/);
+  return m ? "https://i.ytimg.com/vi/" + m[1] + "/hqdefault.jpg" : "";
+}
+function liveVideoIcon(url){ return /tiktok\.com/.test(url) ? "🎵" : /instagram\.com/.test(url) ? "📸" : /youtu/.test(url) ? "▶️" : "🎞️"; }
+function liveVideoPill(id, v){
+  var th = liveVideoThumb(v.url);
+  return "<a class='lv-pill vid' href='/watch/?v=" + encodeURIComponent(id) + "' onclick='event.stopPropagation()'>"
+    + "<span class='lv-av vid'>" + (th ? "<img src='" + sanitize(th) + "' alt=''>" : "<b>" + liveVideoIcon(v.url) + "</b>") + "<i>▶</i></span>"
+    + "<span class='lv-tx'><b>" + sanitize(v.title || "Video") + "</b><span>Tap to watch</span></span></a>";
+}
 function livePhoneHTML(){
-  var cfg = window.__liveCfg || {}, list = liveList(), soon = liveSoonList();
+  var cfg = window.__liveCfg || {}, list = liveList(), soon = liveSoonList(), vids = window.__liveVideos || [];
   return "<div class='lv-head'><b><i class='lv-dot'></i>" + sanitize(cfg.heading || "Live now") + "</b>"
     + "<a href='/watch/' onclick='event.stopPropagation()'>See all</a></div>"
     + "<div class='lv-scroll'>"
+    + "<div class='lv-sub first'>🔴 " + sanitize(cfg.labelLive || "Live") + "</div>"
     + (list.length ? list.map(function(e){ return livePill(e[0], e[1]); }).join("")
-       : "<div class='lv-empty'><span>📡</span><b>Nobody's live right now</b><small>" + sanitize(cfg.empty || "When a creator goes live, they show up here.") + "</small>"
-         + (window.__liveFillerOn ? "<a class='lv-wait' href='/watch/' onclick='event.stopPropagation()'>▶ Watch while you wait</a>" : "") + "</div>")
-    + (soon.length ? "<div class='lv-sub'>Coming up</div>" + soon.slice(0, 6).map(function(e){ return liveSoonPill(e[0], e[1]); }).join("") : "")
+       : "<div class='lv-none'>" + sanitize(cfg.empty || "Nobody's live right now. When a creator goes live, they show up here.") + "</div>")
+    + (soon.length ? "<div class='lv-sub'>⏰ " + sanitize(cfg.labelSoon || "Up & coming") + "</div>" + soon.slice(0, 6).map(function(e){ return liveSoonPill(e[0], e[1]); }).join("") : "")
+    + (vids.length ? "<div class='lv-sub'>📺 " + sanitize(cfg.labelWait || "Watch while you wait") + "</div>" + vids.slice(0, 12).map(function(e){ return liveVideoPill(e[0], e[1]); }).join("") : "")
     + (window.__canLive ? "<a class='lv-go' href='/watch/?go=1' onclick='event.stopPropagation()'>🔴 Go live</a>" : "")
     + "</div>";
 }
@@ -3928,7 +3952,12 @@ function refreshLiveScreen(){
       firebase.database().ref("livePresence").on("value", function(s){
         var c = {}; s.forEach(function(x){ c[x.key] = x.numChildren(); }); window.__liveCounts = c; refreshLiveScreen();
       }, function(){});
-      firebase.database().ref("liveFiller/on").on("value", function(s){ window.__liveFillerOn = s.val() === true; refreshLiveScreen(); }, function(){});
+      firebase.database().ref("liveFiller").on("value", function(s){
+        var v = s.val() || {}; window.__liveFillerOn = v.on === true;
+        window.__liveVideos = v.on === true ? Object.entries(v.list || {}).filter(function(e){ return e[1] && e[1].url; })
+          .sort(function(a, b){ return (a[1].order || 0) - (b[1].order || 0); }) : [];
+        refreshLiveScreen();
+      }, function(){});
       firebase.database().ref("liveSettings").on("value", function(s){
         window.__liveCfg = s.val() || {};
         if(setLiveTab(window.__liveCfg.appTab !== false) && typeof currentUser !== "undefined" && currentUser) render();

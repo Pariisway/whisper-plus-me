@@ -185,3 +185,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .w-empty.slim span { font-size: 14px; }
 @media (max-width: 899px) { .w-wait .w-pills { justify-content: flex-start; } }
 .w-wait .w-stage:not(.tall) { max-width: min(100%, calc(62vh * 16 / 9)); margin: 0 auto; }
+/* categories of small profile cards */
+.w-cat { display: flex; align-items: center; gap: 8px; font-size: 19px; margin: 26px 0 12px; letter-spacing: -.01em; }
+.w-hero + .w-cat { margin-top: 4px; }
+.w-grid { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+@media (max-width: 559px) { .w-grid { grid-template-columns: 1fr 1fr; } }
+.w-card { border-radius: 18px; }
+.w-card-ov b { font-size: 15px; } .w-card-ov span { font-size: 12px; }
+.w-card-ft { padding: 8px 10px; align-items: center; }
+.w-card.soon .w-card-ft { padding: 8px; }
+.w-card.soon .w-card-ph { filter: saturate(.8); }
+.w-badge.soon { background: rgba(0,0,0,.65); color: #ffd27a; letter-spacing: 0; font-size: 10.5px; border: 1px solid rgba(255,210,122,.4); }
+.w-pill.w-block { width: 100%; justify-content: center; }
+.w-card.vid .w-card-ph { aspect-ratio: 3 / 4; }
+.w-card-ph.noth { background: linear-gradient(135deg, #3a1170, #7b2ff7 50%, #ff3dbe); display: flex; align-items: center; justify-content: center; }
+.w-vid-ic { font-size: 40px; position: relative; z-index: 1; margin-bottom: 30px; }
+.w-play { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -60%); width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); border: 1.5px solid rgba(255,255,255,.7); color: #fff; font-size: 16px; padding-left: 3px; backdrop-filter: blur(4px); }
+.w-card.vid:hover .w-play { background: var(--red); border-color: var(--red); }
+.w-none { grid-column: 1 / -1; color: var(--mut); padding: 18px 16px; border-radius: 16px; border: 1px dashed rgba(255,255,255,.12); text-align: center; font-size: 14px; }
+.w-vtheater { max-width: 1100px; margin: 0 auto; }
+.w-back { display: inline-block; color: var(--mut); font-weight: 700; font-size: 14px; margin-bottom: 12px; }
+.w-livebar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 14px; border-radius: 999px; background: rgba(255,59,92,.12); border: 1px solid rgba(255,59,92,.4); font-weight: 700; font-size: 14px; }
+.w-vtheater .w-stage:not(.tall) { max-width: min(100%, calc(66vh * 16 / 9)); margin: 0 auto; }
+@media (max-width: 559px) { .w-card-ph, .w-card.vid .w-card-ph { aspect-ratio: 4 / 5; } }

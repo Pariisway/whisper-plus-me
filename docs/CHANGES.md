@@ -12,6 +12,17 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 🗂️ Live categories, no more sign-in flash, menu order (Dec 15, latest)
+
+- **No more sign-in screen on refresh.** The page was drawn before Firebase finished remembering who you are, so the sign-in page flashed first. Now, if you were signed in last time, a small loading ring shows for that moment instead. If Firebase hasn't answered within 5 seconds, the sign-in page shows as before.
+- **Menu:** Phone · Chat · **Live** · **M&G** · Map · Profile.
+- **Three categories** on the app's 🔴 Live screen (pill cards) and on whisperplusme.com/watch (small profile cards):
+  - **🔴 Live**: creators streaming now
+  - **⏰ Up & coming**: scheduled lives, each with 🔔 Remind me
+  - **📺 Watch while you wait**: the videos you add in Admin. YouTube videos show their own thumbnail; TikTok, Instagram and uploads get a colored tile.
+- **Tapping a video** opens it in the big theater (whisperplusme.com/watch/?v=…) with ⏭ Next video, 🔊 Sound, 🔴 See who's live, and "More to watch" cards. If someone is live, a red bar on top links to them. Uploaded MP4s roll to the next video by themselves.
+- **Admin → 📡 Live now → ⚙️ Live settings → Words:** you can rename the three sections.
+
 ## 🔧 Map fix, Live next to M&G, 📺 videos while nobody's live (Dec 15, latest)
 
 - **Map works again.** With six screens, the one opposite the screen you picked was being drawn in the middle on top of it. Tapping Map showed the Live screen. Far-away screens are now hidden.

@@ -426,6 +426,15 @@
       },
       "$other": {
         ".validate": false
+      },
+      "labelLive": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "labelSoon": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "labelWait": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
       }
     },
     "liveApproved": {

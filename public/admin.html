@@ -343,7 +343,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   </section>
 
   <section class="card" id="sec-livesoon">
-    <h2>⏰ Coming up</h2>
+    <h2>⏰ Up &amp; coming</h2>
     <p class="help">Lives on the schedule. Creators add their own from the Live page; you can add or remove any here.</p>
     <div id="lv-soon" class="list"></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap">
@@ -356,7 +356,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 
   <section class="card" id="sec-livefill">
     <h2>📺 While nobody's live <span class="right"><button class="switch" id="lf-on" role="switch" onclick="lfToggle()"></button></span></h2>
-    <p class="help">Videos that play on the Live page when nobody is streaming, so the theater never looks empty. <b>YouTube, TikTok or Instagram links are best</b>: they play from their own servers for free. Uploaded MP4s work too, but every view downloads the file from your Firebase storage, so keep them short (under 15 MB).</p>
+    <p class="help">Videos shown under <b>“Watch while you wait”</b> on the Live page and the app's 🔴 Live screen, so there's always something to watch. Tapping one plays it in the big theater. <b>YouTube, TikTok or Instagram links are best</b>: they play from their own servers for free. Uploaded MP4s work too, but every view downloads the file from your Firebase storage, so keep them short (under 15 MB).</p>
     <label class="field"><span>Title over the videos</span><input class="in" id="lf-title" maxlength="80" placeholder="While you wait" onchange="lfSaveTitle()"></label>
     <div id="lf-list" class="list"></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap">
@@ -382,7 +382,12 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
     <h3 style="margin:18px 0 6px;font-size:15px">Words on the Live page</h3>
     <label class="field"><span>Title</span><input class="in" id="lv-heading" maxlength="60" placeholder="Live now"></label>
     <label class="field"><span>Line under it</span><input class="in" id="lv-sub" maxlength="160" placeholder="Creators streaming right now. Tap one to watch, chat and get in line for a call."></label>
-    <label class="field"><span>When nobody's live</span><input class="in" id="lv-empty" maxlength="160" placeholder="When a creator goes live, they show up here."></label>
+    <label class="field"><span>When nobody's live</span><input class="in" id="lv-empty" maxlength="160" placeholder="Nobody's live right now. When a creator goes live, they show up here."></label>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="field grow"><span>Section 1 name</span><input class="in" id="lv-labelLive" maxlength="40" placeholder="Live"></label>
+      <label class="field grow"><span>Section 2 name</span><input class="in" id="lv-labelSoon" maxlength="40" placeholder="Up & coming"></label>
+      <label class="field grow"><span>Section 3 name</span><input class="in" id="lv-labelWait" maxlength="40" placeholder="Watch while you wait"></label>
+    </div>
     <h3 style="margin:18px 0 6px;font-size:15px">Buttons under the big screen</h3>
     <div class="row" id="lv-pills" style="flex-wrap:wrap;gap:8px"></div>
     <div class="row" style="margin-top:14px"><button class="btn main" onclick="lvSaveWords()">💾 Save words</button><span class="help" id="lv-status" style="margin:0"></span></div>
@@ -1762,7 +1767,7 @@ function lvPaint() {
   pinSel.innerHTML = `<option value="">Nobody</option>` + people.map(u => `<option value="${h(u)}">${h(nm(u))}</option>`).join("");
   pinSel.value = st.pin || "";
   for (const [k, id] of [["alert", "lv-alert"], ["appTab", "lv-apptab"]]) { const on = st[k] !== false; $(id).classList.toggle("on", on); $(id).setAttribute("aria-checked", on); }
-  if (!LV.wordsLoaded) { $("lv-heading").value = st.heading || ""; $("lv-sub").value = st.sub || ""; $("lv-empty").value = st.empty || ""; LV.wordsLoaded = true; }
+  if (!LV.wordsLoaded) { for (const k of ["heading", "sub", "empty", "labelLive", "labelSoon", "labelWait"]) $("lv-" + k).value = st[k] || ""; LV.wordsLoaded = true; }
   $("lv-pills").innerHTML = LV_PILLS.map(([k, label]) => { const on = (st.pills || {})[k] !== false; return `<button class="btn sm ${on ? "teal" : ""}" onclick="lvPill('${k}')">${on ? "✓ " : "✕ "}${h(label)}</button>`; }).join("");
   const ok = Object.keys(LV.approved);
   $("lv-approved").innerHTML = st.who === "members" ? "Any member with a confirmed email can go live. You can still end anyone's live, and ban them in 👥 People."
@@ -1771,14 +1776,14 @@ function lvPaint() {
 function lvWrite(patch, msg) {
   const st = Object.assign({}, LV.settings, patch, { updatedAt: Date.now() });
   const clean = { who: st.who === "members" ? "members" : "approved", alert: st.alert !== false, appTab: st.appTab !== false, updatedAt: st.updatedAt, pills: {} };
-  for (const k of ["heading", "sub", "empty", "pin"]) if (st[k]) clean[k] = String(st[k]).slice(0, k === "heading" ? 60 : k === "pin" ? 128 : 160);
+  for (const k of ["heading", "sub", "empty", "pin", "labelLive", "labelSoon", "labelWait"]) if (st[k]) clean[k] = String(st[k]).slice(0, k === "heading" ? 60 : k === "pin" ? 128 : /^label/.test(k) ? 40 : 160);
   for (const [k] of LV_PILLS) clean.pills[k] = (st.pills || {})[k] !== false;
   return safely(() => db.ref("liveSettings").set(clean), msg || "Saved");
 }
 function lvSet(k, v) { lvWrite({ [k]: v }); }
 function lvToggle(k) { lvWrite({ [k]: LV.settings[k] === false }, (LV.settings[k] === false ? "Turned on" : "Turned off")); }
 function lvPill(k) { const p = Object.assign({}, LV.settings.pills || {}); p[k] = p[k] === false; lvWrite({ pills: p }, p[k] ? "Button shown" : "Button hidden"); }
-async function lvSaveWords() { const ok = await lvWrite({ heading: $("lv-heading").value.trim(), sub: $("lv-sub").value.trim(), empty: $("lv-empty").value.trim() }, "Live page words saved"); if (ok) $("lv-status").textContent = "✅ Saved. Visitors see it on their next visit."; }
+async function lvSaveWords() { const w = {}; for (const k of ["heading", "sub", "empty", "labelLive", "labelSoon", "labelWait"]) w[k] = $("lv-" + k).value.trim(); const ok = await lvWrite(w, "Live page words saved"); if (ok) $("lv-status").textContent = "✅ Saved. Visitors see it on their next visit."; }
 async function lvEnd(uid) {
   if (!await dialog({ title: "End " + nm(uid) + "'s live?", body: "Their Live page closes for everyone and their line is cleared. Their stream on the other app keeps going.", ok: "End it", danger: true })) return;
   await safely(() => Promise.all([db.ref("lives/" + uid).remove(), db.ref("liveQueue/" + uid).remove()]), "Live ended");
@@ -1793,7 +1798,7 @@ async function lvSoonAdd() {
   if (!uid) { toast("Pick a creator", true); return; }
   if (!at || at < Date.now()) { toast("Pick a time in the future", true); return; }
   const u = S.users[uid] || LV.lives[uid] || {};
-  await safely(() => db.ref("liveSchedule/" + uid).set({ name: String(u.name || nm(uid)).slice(0, 60), photo: String(u.photo || "").slice(0, 500), title: $("lvs-title").value.trim().slice(0, 80), at }), "Added to Coming up");
+  await safely(() => db.ref("liveSchedule/" + uid).set({ name: String(u.name || nm(uid)).slice(0, 60), photo: String(u.photo || "").slice(0, 500), title: $("lvs-title").value.trim().slice(0, 80), at }), "Added to Up & coming");
   $("lvs-title").value = "";
 }
 async function lvSoonDel(uid) { await safely(() => db.ref("liveSchedule/" + uid).remove(), "Removed"); }

@@ -1733,3 +1733,14 @@ html, body { overflow-x: clip; }
 .lv-theater-btn:hover { border-color: rgba(255,59,92,.6); }
 .lv-pill { text-align: left; }
 .lv-wait { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; color: #fff !important; text-decoration: none !important; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+
+/* Loading screen on refresh (instead of flashing the sign-in page) */
+.wpm-boot { min-height: 70vh; display: flex; align-items: center; justify-content: center; }
+.wpm-boot-ring { width: 64px; height: 64px; border-radius: 50%; border: 3px solid transparent; background: conic-gradient(from var(--wpm-a), var(--n1), var(--n2), var(--n3), var(--n1)) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: wpmSpin 1.4s linear infinite; }
+.lv-sub.first { padding-top: 0; }
+.lv-none { color: #9d97b8; font-size: 13px; padding: 6px 10px 4px; line-height: 1.4; }
+.lv-av.vid { background: rgba(255,255,255,.14); animation: none; border-radius: 16px; }
+.lv-av.vid img { border-radius: 14px; }
+.lv-av.vid b { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border-radius: 14px; background: linear-gradient(135deg, var(--n1), var(--n3)); font-size: 22px; }
+.lv-av.vid i { left: auto; right: -4px; bottom: -4px; transform: none; background: #fff; color: #07060d; font-size: 9px; padding: 2px 5px; border-radius: 999px; }
+.lv-pill.vid { border-radius: 22px; }
