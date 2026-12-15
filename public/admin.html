@@ -335,6 +335,17 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
     <p class="help">A call older than 5 minutes that never connected is “stuck” and wastes voice minutes. End it.</p>
     <div id="calls-list" class="list"><div class="empty">Loading…</div></div>
   </section>
+  <section class="card" id="sec-lives">
+    <h2>🔴 Creators live from social media <span class="right"><a class="btn sm" href="/watch/" target="_blank" rel="noopener">Open the Live page ↗</a></span></h2>
+    <p class="help">Creators who tapped “I'm live” and pasted their TikTok, Instagram, YouTube or Twitch live. Fans watch and chat at whisperplusme.com/watch.</p>
+    <div id="lives-list" class="list"><div class="empty">Loading…</div></div>
+    <div class="row" style="margin-top:12px;gap:14px;flex-wrap:wrap">
+      <label class="field" style="margin:0;min-width:240px"><span>Who can go live</span>
+        <select class="in" id="lv-who" onchange="lvSave()"><option value="approved">Only creators I approve</option><option value="members">Any member with a confirmed email</option></select></label>
+      <div class="row" style="gap:10px;align-items:center"><button class="switch" id="lv-alert" role="switch" onclick="lvAlert()"></button><span>Send an alert to everyone when someone goes live <em class="help" style="margin:0">(max once per creator every 6 hours)</em></span></div>
+    </div>
+    <p class="help" id="lv-approved" style="margin-top:10px"></p>
+  </section>
   <section class="card">
     <h2>🎙️ Live mics</h2>
     <p class="help">People talking out loud in a room right now.</p>
@@ -1059,6 +1070,7 @@ function start() {
   document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
   go((location.hash || "#start").slice(1) || "start");
   listenLive();
+  lvStart();
   refreshAll();
 }
 
@@ -1237,6 +1249,7 @@ function person(uid) {
     <div class="acts" style="justify-content:flex-start">
       <a class="btn sm" href="/u/${encodeURIComponent(uid)}" target="_blank" rel="noopener">View profile ↗</a>
       ${emailOf(uid) ? `<button class="btn sm main" onclick="emOne(${j(uid)})">✉️ Email them</button>` : ""}
+      <button class="btn sm" id="lv-btn-${h(uid)}" onclick="lvApprove(${j(uid)})">${LV.approved[uid] ? "🔴 Can go live ✓ (tap to remove)" : "🔴 Let them go live"}</button>
       <button class="btn sm teal" onclick="setCoins(${j(uid)})">🪙 Set coins</button>
       <button class="btn sm" onclick="closeModal();modModal(${j(uid)})">🛡️ Make moderator</button>
       ${u.banned ? `<button class="btn sm teal" onclick="ban(${j(uid)},false)">Unban</button>` : `<button class="btn sm red" onclick="ban(${j(uid)},true)">🚫 Ban</button>`}
@@ -1668,6 +1681,39 @@ async function ctSave() {
 }
 function ctReset() { $("ct-email").value = CT_DEFAULT; ctSave(); }
 
+
+/* ───────── 🔴 Live Lounge (public/watch, functions-nights/live.js) ───────── */
+const LV = { lives: {}, approved: {}, settings: { who: "approved", alert: true }, started: false };
+function lvStart() {
+  if (LV.started) return; LV.started = true;
+  db.ref("lives").on("value", s => { LV.lives = s.val() || {}; lvPaint(); });
+  db.ref("liveApproved").on("value", s => { LV.approved = s.val() || {}; lvPaint(); });
+  db.ref("liveSettings").on("value", s => { LV.settings = Object.assign({ who: "approved", alert: true }, s.val() || {}); lvPaint(); });
+}
+function lvPaint() {
+  const el = $("lives-list"); if (!el) return;
+  const list = Object.entries(LV.lives).filter(([, v]) => v && v.url).sort((a, b) => (b[1].startedAt || 0) - (a[1].startedAt || 0));
+  el.innerHTML = list.length ? list.map(([uid, v]) => `<div class="item">${ava(S.users[uid] || { photo: v.photo, name: v.name })}<div class="who"><b>${h(v.name)} <span class="pill bad">LIVE</span></b><span>${h(v.title || "")}${v.title ? " · " : ""}on ${h(v.platform)} · started ${ago(v.startedAt)}</span></div>
+    <div class="acts"><a class="btn sm" href="/watch/${encodeURIComponent(uid)}" target="_blank" rel="noopener">Watch ↗</a><a class="btn sm" href="${h(v.url)}" target="_blank" rel="noopener">Their link ↗</a><button class="btn sm red" onclick="lvEnd(${j(uid)})">End</button></div></div>`).join("")
+    : `<div class="empty">Nobody's live right now.</div>`;
+  $("lv-who").value = LV.settings.who;
+  $("lv-alert").classList.toggle("on", LV.settings.alert !== false); $("lv-alert").setAttribute("aria-checked", LV.settings.alert !== false);
+  const ok = Object.keys(LV.approved);
+  $("lv-approved").innerHTML = LV.settings.who === "members" ? "Any member with a confirmed email can go live. You can still end anyone's live here, and ban them in 👥 People."
+    : ok.length ? "Approved to go live: <b>" + ok.map(u => h(nm(u))).join(", ") + "</b>. Add or remove someone in 👥 People → Open → 🔴." : "Nobody is approved yet. Go to 👥 People → Open someone → <b>🔴 Let them go live</b>.";
+}
+async function lvSave() { await safely(() => db.ref("liveSettings").set({ who: $("lv-who").value, alert: LV.settings.alert !== false, updatedAt: Date.now() }), "Saved"); }
+async function lvAlert() { LV.settings.alert = LV.settings.alert === false; await safely(() => db.ref("liveSettings").set({ who: LV.settings.who, alert: LV.settings.alert, updatedAt: Date.now() }), LV.settings.alert ? "Alerts on" : "Alerts off"); }
+async function lvEnd(uid) {
+  if (!await dialog({ title: "End " + nm(uid) + "'s live?", body: "Their Live page closes for everyone and their line is cleared. Their stream on the other app keeps going.", ok: "End it", danger: true })) return;
+  await safely(() => Promise.all([db.ref("lives/" + uid).remove(), db.ref("liveQueue/" + uid).remove()]), "Live ended");
+  logAct("Ended " + nm(uid) + "'s live");
+}
+async function lvApprove(uid) {
+  const yes = !LV.approved[uid];
+  const ok = await safely(() => db.ref("liveApproved/" + uid).set(yes ? true : null), yes ? nm(uid) + " can go live now" : nm(uid) + " can't go live anymore");
+  if (ok) { if (yes) LV.approved[uid] = true; else delete LV.approved[uid]; const b = $("lv-btn-" + uid); if (b) b.textContent = yes ? "🔴 Can go live ✓ (tap to remove)" : "🔴 Let them go live"; logAct((yes ? "Let " : "Stopped ") + nm(uid) + (yes ? " go live" : " going live")); }
+}
 /* ───────── 📧 Email members (functions-nights/blast.js) ───────── */
 async function emCall(d) { const r = await firebase.functions().httpsCallable("adminEmail")(d); return r.data || {}; }
 async function emLoad() {

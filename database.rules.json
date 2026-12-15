@@ -390,6 +390,97 @@
     "shareClicks": {
       ".read": "auth != null && auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
       ".write": false
+    },
+    "liveSettings": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
+      ".validate": "newData.hasChildren(['who'])",
+      "who": {
+        ".validate": "newData.val() === 'approved' || newData.val() === 'members'"
+      },
+      "alert": {
+        ".validate": "newData.isBoolean()"
+      },
+      "updatedAt": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "liveApproved": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
+        ".validate": "newData.val() === true"
+      }
+    },
+    "lives": {
+      ".read": true,
+      ".indexOn": [
+        "startedAt"
+      ],
+      "$uid": {
+        ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (!newData.exists() || root.child('liveApproved/' + $uid).val() === true || (root.child('liveSettings/who').val() === 'members' && (auth.token.email_verified === true || (auth.token.firebase.sign_in_provider !== 'password' && auth.token.firebase.sign_in_provider !== 'anonymous')))) && root.child('users/' + $uid + '/banned').val() !== true))",
+        ".validate": "newData.hasChildren(['url','platform','startedAt','name'])",
+        "url": {
+          ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 300"
+        },
+        "platform": {
+          ".validate": "newData.isString() && newData.val().matches(/^(youtube|twitch|kick|facebook|tiktok|instagram|other)$/)"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "photo": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "price": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+        },
+        "startedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "liveQueue": {
+      "$c": {
+        ".read": "auth != null",
+        "$f": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $f || auth.uid === $c || auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2')",
+          ".validate": "newData.hasChildren(['name','ts'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "photo": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "ready": {
+            ".validate": "newData.isNumber() && (auth.uid === $c || auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2')"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "livePresence": {
+      "$c": {
+        ".read": true,
+        "$u": {
+          ".write": "auth != null && auth.uid === $u",
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        }
+      }
     }
   }
 }

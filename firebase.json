@@ -231,6 +231,14 @@
         "function": "shareLink"
       },
       {
+        "source": "/watch",
+        "destination": "/watch/index.html"
+      },
+      {
+        "source": "/watch/**",
+        "destination": "/watch/index.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

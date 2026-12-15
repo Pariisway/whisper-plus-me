@@ -12,6 +12,21 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 🔴 Live Lounge (Dec 15, latest)
+
+Creators go live on TikTok, Instagram, YouTube, Twitch or Kick like they already do. Whisper+Me becomes where fans **watch, chat and get in line to call them**. It uses no video minutes of yours: the stream plays from YouTube's or Twitch's own servers.
+
+- **whisperplusme.com/watch:** who's live now. Approved creators see **🔴 Go live** there. They paste their live link, add an optional title, and tap **I'm live**. There's also a **🔴 Go live** button in their 👤 Profile.
+- **whisperplusme.com/watch/<id>:** the Lounge.
+  - YouTube, Twitch, Kick and Facebook lives play right on the page.
+  - TikTok and Instagram don't allow other sites to show lives, so the page shows a big "Watch on TikTok ↗" button instead.
+  - Below the stream: live chat, **📞 Call** (the normal paid call) and **🙋 Get in line for after the live**.
+- **Creator view:** Share link, End live, and their line. Tapping **Ready** alerts that fan ("You're up!") with a Call now button, and **Done** clears them.
+- **Alerts:** when an approved creator goes live, everyone with alerts on gets "🔴 Tiara is live now", at most once per creator every 6 hours. You can turn this off in admin.
+- **In the app:** a "🔴 Live now" strip of faces appears above the member cards only while someone's live. The phone screen shows "🔴 Live now · Watch" on that person.
+- **Admin → 📡 Live now → 🔴 Creators live from social media:** see who's live, open their stream, End a live, choose who can go live (only creators you approve, or any confirmed member), and turn alerts on or off. To approve someone: 👥 People → Open → **🔴 Let them go live**.
+- Lives left on for 10 hours end automatically. Lines and counts clear when a live ends.
+
 ## ✉️ Reaching members (Dec 9, latest)
 
 - **✉️ Email one person:** People tab → **✉️ Email** on any member, or **Open → ✉️ Email them**. It comes from your support address, and replies land in your support inbox. Quick starters: Personal hello, Ask them to host, Need help?

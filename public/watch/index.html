@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Live now | Whisper+Me</title>
+<meta name="description" content="Watch your favorite creators live and talk with them on Whisper+Me: live chat, and a 1-on-1 call after the live.">
+<meta property="og:title" content="🔴 Live on Whisper+Me">
+<meta property="og:description" content="Watch, chat, and get in line for a 1-on-1 call after the live.">
+<meta property="og:image" content="https://whisperplusme.com/og-image.jpg">
+<meta name="theme-color" content="#07060d">
+<link rel="icon" href="/favicon-32.png">
+<link rel="stylesheet" href="/watch/watch.css">
+</head>
+<body>
+<header class="w-top">
+  <a class="w-brand" href="/">← Whisper+Me</a>
+  <button class="w-share" id="w-share" hidden>Share</button>
+</header>
+
+<main id="w-main" class="w-main">
+  <div class="w-loading"><div class="w-spin"></div></div>
+</main>
+
+<div class="w-toast" id="w-toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js" defer></script>
+<script src="/firebase.js" defer></script>
+<script src="/watch/watch.js" defer></script>
+</body>
+</html>

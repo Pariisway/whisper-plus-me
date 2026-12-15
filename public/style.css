@@ -1682,3 +1682,18 @@ body.wpm-drift .phone-neon { animation: wpmHue calc(var(--nspeed) * 3) linear in
 #footer:empty { display: none; }
 
 html, body { overflow-x: clip; }
+
+/* 🔴 Live now strip (shows only while someone is live) + Go live button */
+.wl-live-strip { display: flex; gap: 14px; align-items: center; overflow-x: auto; padding: 18px 16px 2px; scrollbar-width: none; justify-content: center; }
+.wl-live-strip::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) { .wl-live-strip { justify-content: flex-start; } }
+.wl-live-all, .wl-live-one, .pf-golive { text-decoration: none !important; }
+.wl-live-all { flex: none; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #fff; background: #ff3b5c; padding: 8px 14px; border-radius: 999px; box-shadow: 0 0 18px rgba(255,59,92,.45); }
+.wl-live-all i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: wlPulse 1.6s ease-in-out infinite; }
+.wl-live-one { flex: none; display: grid; justify-items: center; gap: 5px; width: 64px; text-decoration: none; }
+.wl-live-one img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; padding: 2px; background: conic-gradient(from var(--wpm-a), #ff3b5c, var(--n3), var(--n1), #ff3b5c); animation: wpmSpin 4s linear infinite; }
+.wl-live-one span { font-size: 12px; color: #e4def7; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-status.live { color: #fff !important; background: #ff3b5c; padding: 4px 12px; border-radius: 999px; text-decoration: none; }
+.pf-golive { display: grid; gap: 2px; margin-top: 12px; padding: 14px 16px; border-radius: 16px; text-decoration: none; background: linear-gradient(135deg, rgba(255,59,92,.18), rgba(123,47,247,.18)); border: 1px solid rgba(255,59,92,.45); }
+.pf-golive b { color: #fff; font-size: 16px; }
+.pf-golive span { color: #d9d3ee; font-size: 13px; }

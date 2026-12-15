@@ -197,7 +197,8 @@
       + "</details>"
       + "<button class='pf-primary' id='pf-save' onclick='Profile.save()'>Save changes</button>"
       + "<div class='pf-row'><button class='pf-btn' onclick=\"shareProfile(" + jsAttr(myUid()) + ")\">🔗 Share profile</button>"
-      + "<button class='pf-btn' onclick=\"showProfileModal(" + jsAttr(myUid()) + ")\">👁 Preview</button></div>";
+      + "<button class='pf-btn' onclick=\"showProfileModal(" + jsAttr(myUid()) + ")\">👁 Preview</button></div>"
+      + (window.__canLive ? "<a class='pf-golive' href='/watch/?go=1'><b>🔴 Go live</b><span>Live on TikTok, IG or YouTube? Let fans watch, chat and line up to call you here.</span></a>" : "");
   }
   /* "Verify my email" card: shown at the top of the profile until the email is verified (email + password sign-ups only). */
   function verifyCard() {

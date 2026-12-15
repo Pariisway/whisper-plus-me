@@ -1540,6 +1540,28 @@ async function test(name, fn) {
     assert.strictEqual(away.count, 1);
     fa.__auth.__list = prevList;
   });
+  await test("🔴 Live Lounge: one alert per creator per 6 hours, fan gets a 'you're up' alert, old lives end", async () => {
+    const fa = require("firebase-admin"), L = T.live();
+    await fa.database().ref("fcmTokens").set({ fanA: { token: "tA" }, fanB: { token: "tB" }, star1: { token: "tS" } });
+    await fa.database().ref("liveSettings").set({ who: "approved", alert: true });
+    const p0 = fa.__pushes.length;
+    const n = await L.onLiveStart("star1", { name: "Tiara Marie", title: "Q&A night", url: "https://youtube.com/watch?v=abc", platform: "youtube", startedAt: Date.now() });
+    assert.strictEqual(n, 2, "everyone with alerts on except the creator");
+    assert.ok(/Tiara Marie is live now/.test(JSON.stringify(fa.__pushes.slice(p0))));
+    assert.strictEqual(await L.onLiveStart("star1", { name: "Tiara Marie", url: "https://x" }), 0, "no second alert within 6 hours");
+    await fa.database().ref("liveSettings/alert").set(false);
+    assert.strictEqual(await L.onLiveStart("star2", { name: "DJ", url: "https://x" }), 0, "admin can turn alerts off");
+    await fa.database().ref("lives/star1").set({ name: "Tiara Marie", url: "https://x", platform: "youtube", startedAt: Date.now() });
+    assert.strictEqual(await L.onFanReady("star1", "fanA", { name: "A", ts: 1 }, { name: "A", ts: 1, ready: Date.now() }), true);
+    assert.ok(/Tiara Marie is ready for you/.test(JSON.stringify(fa.__pushes.slice(-1))));
+    assert.strictEqual(await L.onFanReady("star1", "fanA", { ready: 1 }, { ready: 1 }), false, "no repeat alert");
+    await fa.database().ref("lives/old1").set({ name: "Old", url: "https://x", platform: "twitch", startedAt: Date.now() - 11 * 3600e3 });
+    await fa.database().ref("liveQueue/old1/fanB").set({ name: "B", ts: 1 });
+    await L.sweep();
+    assert.strictEqual((await fa.database().ref("lives/old1").once("value")).val(), null);
+    assert.strictEqual((await fa.database().ref("liveQueue/old1").once("value")).val(), null);
+    assert.ok((await fa.database().ref("lives/star1").once("value")).val(), "a fresh live stays");
+  });
   await test("Landing counter and chat cleanup keep the site fast", async () => {
     const rt = require("firebase-admin").__rtdb;
     rt.presence = { a: { room: "general" }, b: { room: "general" }, c: { room: "x" } };

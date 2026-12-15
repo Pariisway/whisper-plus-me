@@ -4112,7 +4112,12 @@ async function chatPrune() {
   logger.info(`chatPrune removed ${n} old messages and log entries`);
   return n;
 }
-exports.chatPrune = onSchedule({ schedule: "every 30 minutes", memory: "512MiB" }, chatPrune);
+exports.chatPrune = onSchedule({ schedule: "every 30 minutes", memory: "512MiB" }, async () => { await chatPrune(); try { await live.sweep(); } catch (e) { logger.warn("live sweep", e.message); } });
+
+/* 🔴 LIVE LOUNGE (live.js + public/watch): alerts when a creator goes live, and when a fan is up. */
+const live = require("./live")({ rtdb, logger, APP_URL, sendToDevices });
+exports.liveStart = onValueCreated({ ref: "/lives/{uid}", region: "us-central1", memory: "256MiB", timeoutSeconds: 300 }, event => live.onLiveStart(event.params.uid, event.data.val()));
+exports.liveFanReady = onValueWritten({ ref: "/liveQueue/{c}/{f}", region: "us-central1", memory: "256MiB" }, event => live.onFanReady(event.params.c, event.params.f, event.data.before.val(), event.data.after.val()));
 
 // Test hooks (only when running the local test script; never part of a deploy).
 /* 🤝 PARTNER PROGRAM (partners.js): links, sign-ups, commissions, the partner board. */
@@ -4205,5 +4210,5 @@ exports.partnerAttach = onValueCreated({ ref: "/userSrc/{uid}", region: "us-cent
 });
 
 if (process.env.DATES_TEST) {
-  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, blast: () => blast, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
+  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, blast: () => blast, live: () => live, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
 }

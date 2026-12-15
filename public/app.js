@@ -667,7 +667,9 @@ function deviceContent(type, i){
       + "<div class='phone-profile-overlay'></div>"
       + "<div class='phone-count'>" + (pIdx + 1) + " / " + pList.length + "</div>"
       + "<div class='phone-profile-info'>"
-      + "<div class='phone-status " + (ppOn ? "on" : "") + "'>" + (ppOn ? "● Online now" : "Away · leave a call request") + "</div>"
+      + ((window.__lives || {})[ppUid]
+          ? "<a class='phone-status live' href='/watch/" + encodeURIComponent(ppUid) + "' onclick='event.stopPropagation()'>🔴 Live now · Watch</a>"
+          : "<div class='phone-status " + (ppOn ? "on" : "") + "'>" + (ppOn ? "● Online now" : "Away · leave a call request") + "</div>")
       + "<div class='phone-profile-name'>" + ppNm + (pp.emailOk ? " <span class='phone-vf' title='Confirmed account'>✓</span>" : "") + "</div>"
       + (ppBio ? "<div class='phone-profile-bio'>" + ppBio + "</div>" : "")
       + "<div class='phone-profile-actions'>"
@@ -2858,7 +2860,21 @@ window.renderProfileCards = function(){
 
   var look = window.__wpmLook || {};
   var onlineN = others.filter(function(e){ return e[1] && e[1].online === true; }).length;
-  var bannerHTML = "<div class='wl-head'>"
+  var liveHTML = "";
+  var lv = Object.entries(window.__lives || {}).filter(function(e){ return e[1] && e[1].url; })
+    .sort(function(a, b){ return (b[1].startedAt || 0) - (a[1].startedAt || 0); });
+  if(lv.length){
+    liveHTML = "<div class='wl-live-strip'>"
+      + "<a class='wl-live-all' href='/watch/'><i></i>Live now</a>"
+      + lv.slice(0, 8).map(function(e){
+          var v = e[1];
+          return "<a class='wl-live-one' href='/watch/" + encodeURIComponent(e[0]) + "'>"
+            + "<img src='" + sanitize(v.photo || "/img/people.jpg") + "' alt='' onerror=\"this.src='/img/people.jpg'\">"
+            + "<span>" + sanitize(String(v.name || "").split(" ")[0]) + "</span></a>";
+        }).join("")
+      + "</div>";
+  }
+  var bannerHTML = liveHTML + "<div class='wl-head'>"
     + "<h2 class='wl-title'>" + sanitize(look.title || "Talk 1-on-1 with creators & local stars") + "</h2>"
     + "<p class='wl-sub'>" + sanitize(look.sub || "Tap anyone to see their profile. People online now show first.") + "</p>"
     + (onlineN ? "<span class='wl-live'><i></i>" + onlineN + " online now</span>" : "")
@@ -3813,6 +3829,34 @@ function applyLook(v){
 (function(){
   function go(){ applyLook(); try{ firebase.database().ref("landing/look").once("value").then(function(s){ applyLook(s.val()); if(active === 0 && window.renderProfileCards) renderProfileCards(); }, function(){}); }catch(e){} }
   if(document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+})();
+
+/* ═══════════════════════════════════════════
+   🔴 WHO'S LIVE (public/watch): a small list, read live so the
+   "Live now" strip above the member cards appears and disappears.
+═══════════════════════════════════════════ */
+(function(){
+  function go(){
+    try{
+      firebase.database().ref("lives").on("value", function(s){
+        window.__lives = s.val() || {};
+        if(typeof active !== "undefined" && active === 0 && window.renderProfileCards) renderProfileCards();
+      }, function(){});
+      firebase.auth().onAuthStateChanged(function(u){
+        window.__canLive = false;
+        if(!u || u.isAnonymous) return;
+        Promise.all([
+          firebase.database().ref("liveApproved/" + u.uid).once("value"),
+          firebase.database().ref("liveSettings/who").once("value")
+        ]).then(function(r){
+          var confirmed = u.emailVerified || (u.providerData || []).some(function(x){ return x && x.providerId !== "password"; });
+          window.__canLive = u.uid === ADMIN_UID_LIVE || r[0].val() === true || (r[1].val() === "members" && confirmed);
+        }, function(){});
+      });
+    }catch(e){}
+  }
+  var ADMIN_UID_LIVE = "v6aIXY12MDY9ci1wWJmCiLOAKoG2";
+  if(document.readyState !== "loading") go(); else document.addEventListener("DOMContentLoaded", go);
 })();
 
 /* ═══════════════════════════════════════════
