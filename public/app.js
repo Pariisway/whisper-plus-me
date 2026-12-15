@@ -7,7 +7,7 @@ let currentUser   = null;
 let mapInstance   = null;
 let mapContainer  = null;
 let mapMarkers    = {};
-let screens       = ["phone","chat","map","dashboard","dates"]; /* "dates" = Whisper+me Dates (dates.js) */
+let screens       = ["phone","chat","map","dashboard","dates","live"]; /* "dates" = Whisper+me Dates (dates.js), "live" = 🔴 Live (public/watch) */
 let active        = 0;
 let profiles      = [];
 
@@ -709,6 +709,10 @@ function deviceContent(type, i){
     return window.Dates ? window.Dates.phoneHTML() : "<div id='datesPhone' class='dt-phone'></div>";
   }
 
+  if(type === "live"){
+    return "<div class='lv-phone' id='lvPhone'>" + livePhoneHTML() + "</div>";
+  }
+
   if(type === "map"){
     return "<div id='mapMount' style='width:100%;height:100%;border-radius:inherit;overflow:hidden;'></div>";
   }
@@ -723,9 +727,16 @@ function deviceContent(type, i){
    offset for a ring of `len` screens — e.g. with 4 screens, dashboard(3)
    sits one step LEFT of phone(0) rather than three steps right. */
 /* Order the screens appear in (menu, swipes, carousel). The numbers are the
-   screen ids used everywhere else: 0 Phone, 1 Chat, 2 Map, 3 Profile, 4 Dates.
-   Dates sits between Chat and Map. */
-var SCREEN_ORDER = [0, 1, 4, 2, 3];
+   screen ids used everywhere else: 0 Phone, 1 Chat, 2 Map, 3 Profile, 4 Dates, 5 Live.
+   Live sits right after Phone; Dates between Chat and Map. Admin can hide Live
+   (Admin → Live now → "Show the 🔴 Live tab in the app"). */
+var SCREEN_ORDER = [0, 5, 1, 4, 2, 3];
+function setLiveTab(on){
+  var has = screens.indexOf("live") === 5;
+  if(on && !has){ screens.push("live"); SCREEN_ORDER = [0, 5, 1, 4, 2, 3]; }
+  if(!on && has){ screens.pop(); SCREEN_ORDER = [0, 1, 4, 2, 3]; if(active === 5) active = 0; }
+  return on !== has;
+}
 function screenPos(i){ var p = SCREEN_ORDER.indexOf(i); return p < 0 ? i : p; }
 function carouselOffset(i, activeIdx, len){
   var raw = screenPos(i) - screenPos(activeIdx);
@@ -782,7 +793,7 @@ function renderStage(){
                     : offset < 0    ? "carousel-far-left"
                     : "carousel-far-right";
         var shellCls = "phone-shell " + posCls + (visible ? " phone-shell-visible" : "");
-        var peekLabels = { phone:"Phone", chat:"Chat", map:"Map", dashboard:"Profile", dates:"M&G" };
+        var peekLabels = { phone:"Phone", chat:"Chat", map:"Map", dashboard:"Profile", dates:"M&G", live:"Live" };
         var innerPE = visible ? "" : "pointer-events:none!important;";
         return "<div class='" + shellCls + "' id='phone-shell-" + i + "' "
           + "data-peek-label='" + (peekLabels[s] || "") + "' "
@@ -810,12 +821,12 @@ function renderStage(){
 }
 
 function renderMenu(){
-  var icons  = ["📱","💬","🗺️","👤","⭐"];
-  var labels = ["Phone","Chat","Map","Profile","M&G"];
+  var icons  = ["📱","💬","🗺️","👤","⭐","🔴"];
+  var labels = ["Phone","Chat","Map","Profile","M&G","Live"];
   var guest  = isGuest();
   return "<div class='menu' role='tablist' aria-label='Navigation'>"
     + SCREEN_ORDER.map(function(i){
-        var locked = guest && i !== 1 && i !== 4; /* guests can chat and browse M&Gs */
+        var locked = guest && i !== 1 && i !== 4 && i !== 5; /* guests can chat, browse M&Gs and watch lives */
         return "<div role='tab' tabindex='0' "
           + "class='menu-item " + (active===i ? "menu-active" : "") + (locked ? " menu-locked" : "") + "' "
           + "onclick='setActive(" + i + ")' "
@@ -1094,6 +1105,7 @@ window.showEmbedCode = function(embedId, embedType){
 
 function contentPanel(){
   if(active === 0) return ""; /* profile cards rendered separately below phone */
+  if(active === 5) return "<div class='lv-panel' id='lvPanel'>" + livePanelHTML() + "</div>";
 
   if(active === 1){
     /* chat rooms + input bar */
@@ -1241,7 +1253,7 @@ function afterRender(){
    NAVIGATION
 ═══════════════════════════════════════════ */
 window.setActive = function(i){
-  if(isGuest() && i !== 1 && i !== 4){
+  if(isGuest() && i !== 1 && i !== 4 && i !== 5){
     var featureNames = ["Browsing members","","The live map","Your profile","M&G"];
     promptGuestUpgrade(featureNames[i] || "This feature");
     return;
@@ -3831,6 +3843,69 @@ function applyLook(v){
   if(document.body) go(); else document.addEventListener("DOMContentLoaded", go);
 })();
 
+
+/* ═══════════════════════════════════════════
+   🔴 LIVE SCREEN (screen 5): pill cards of everyone live right now.
+   Tapping one opens the theater at /watch/<id>. Words come from
+   Admin → Live now (liveSettings: heading, sub, empty, pin).
+═══════════════════════════════════════════ */
+var LIVE_PLAT = { youtube:"YouTube", twitch:"Twitch", kick:"Kick", facebook:"Facebook", tiktok:"TikTok", instagram:"Instagram", other:"Live" };
+function liveList(){
+  var pin = (window.__liveCfg || {}).pin || "";
+  return Object.entries(window.__lives || {}).filter(function(e){ return e[1] && e[1].url && !(window.__myBlocks || {})[e[0]]; })
+    .sort(function(a, b){
+      if(a[0] === pin) return -1; if(b[0] === pin) return 1;
+      return ((window.__liveCounts || {})[b[0]] || 0) - ((window.__liveCounts || {})[a[0]] || 0) || (b[1].startedAt || 0) - (a[1].startedAt || 0);
+    });
+}
+function liveSoonList(){
+  return Object.entries(window.__liveSoon || {}).filter(function(e){ return e[1] && e[1].at > Date.now() - 3600e3 && !(window.__lives || {})[e[0]]; })
+    .sort(function(a, b){ return a[1].at - b[1].at; });
+}
+function liveWhen(ts){
+  var d = new Date(ts), now = new Date(), t = d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+  if(d.toDateString() === now.toDateString()) return "Today " + t;
+  var tm = new Date(now.getTime() + 864e5); if(d.toDateString() === tm.toDateString()) return "Tomorrow " + t;
+  return d.toLocaleDateString([], { weekday:"short", month:"short", day:"numeric" }) + " " + t;
+}
+function livePill(uid, v, big){
+  var n = (window.__liveCounts || {})[uid] || 0, pin = (window.__liveCfg || {}).pin === uid;
+  return "<a class='lv-pill" + (big ? " big" : "") + "' href='/watch/" + encodeURIComponent(uid) + "' onclick='event.stopPropagation()'>"
+    + "<span class='lv-av'><img src='" + sanitize(v.photo || "/img/people.jpg") + "' alt='' onerror=\"this.src='/img/people.jpg'\"><i>LIVE</i></span>"
+    + "<span class='lv-tx'><b>" + sanitize(v.name || "Creator") + (pin ? " <em>⭐</em>" : "") + "</b>"
+    + "<span>" + sanitize(v.title || ("Live on " + (LIVE_PLAT[v.platform] || "social"))) + "</span></span>"
+    + "<span class='lv-meta'><small>" + (LIVE_PLAT[v.platform] || "Live") + "</small>" + (n > 1 ? "<small class='lv-n'>👁 " + n + "</small>" : "") + "</span>"
+    + "</a>";
+}
+function liveSoonPill(uid, v){
+  return "<a class='lv-pill soon' href='/watch/" + encodeURIComponent(uid) + "' onclick='event.stopPropagation()'>"
+    + "<span class='lv-av'><img src='" + sanitize(v.photo || "/img/people.jpg") + "' alt='' onerror=\"this.src='/img/people.jpg'\"></span>"
+    + "<span class='lv-tx'><b>" + sanitize(v.name || "Creator") + "</b><span>" + sanitize(v.title || "Going live soon") + "</span></span>"
+    + "<span class='lv-meta'><small class='lv-when'>" + liveWhen(v.at) + "</small></span></a>";
+}
+function livePhoneHTML(){
+  var cfg = window.__liveCfg || {}, list = liveList(), soon = liveSoonList();
+  return "<div class='lv-head'><b><i class='lv-dot'></i>" + sanitize(cfg.heading || "Live now") + "</b>"
+    + "<a href='/watch/' onclick='event.stopPropagation()'>See all</a></div>"
+    + "<div class='lv-scroll'>"
+    + (list.length ? list.map(function(e){ return livePill(e[0], e[1]); }).join("")
+       : "<div class='lv-empty'><span>📡</span><b>Nobody's live right now</b><small>" + sanitize(cfg.empty || "When a creator goes live, they show up here.") + "</small></div>")
+    + (soon.length ? "<div class='lv-sub'>Coming up</div>" + soon.slice(0, 6).map(function(e){ return liveSoonPill(e[0], e[1]); }).join("") : "")
+    + (window.__canLive ? "<a class='lv-go' href='/watch/?go=1' onclick='event.stopPropagation()'>🔴 Go live</a>" : "")
+    + "</div>";
+}
+function livePanelHTML(){
+  /* Under the phone: just the words and one way into the big screen (the phone already lists everyone). */
+  var cfg = window.__liveCfg || {};
+  return "<div class='wl-head'><h2 class='wl-title'>" + sanitize(cfg.heading || "Live now") + "</h2>"
+    + "<p class='wl-sub'>" + sanitize(cfg.sub || "Creators streaming right now. Tap one to watch, chat and get in line for a call.") + "</p>"
+    + "<a class='lv-theater-btn' href='/watch/'>📺 Open the theater</a></div>";
+}
+function refreshLiveScreen(){
+  var ph = document.getElementById("lvPhone"); if(ph) ph.innerHTML = livePhoneHTML();
+  var pn = document.getElementById("lvPanel"); if(pn) pn.innerHTML = livePanelHTML();
+}
+
 /* ═══════════════════════════════════════════
    🔴 WHO'S LIVE (public/watch): a small list, read live so the
    "Live now" strip above the member cards appears and disappears.
@@ -3841,6 +3916,18 @@ function applyLook(v){
       firebase.database().ref("lives").on("value", function(s){
         window.__lives = s.val() || {};
         if(typeof active !== "undefined" && active === 0 && window.renderProfileCards) renderProfileCards();
+        refreshLiveScreen();
+      }, function(){});
+      firebase.database().ref("liveSchedule").orderByChild("at").limitToFirst(12).on("value", function(s){
+        window.__liveSoon = s.val() || {}; refreshLiveScreen();
+      }, function(){});
+      firebase.database().ref("livePresence").on("value", function(s){
+        var c = {}; s.forEach(function(x){ c[x.key] = x.numChildren(); }); window.__liveCounts = c; refreshLiveScreen();
+      }, function(){});
+      firebase.database().ref("liveSettings").on("value", function(s){
+        window.__liveCfg = s.val() || {};
+        if(setLiveTab(window.__liveCfg.appTab !== false) && typeof currentUser !== "undefined" && currentUser) render();
+        else refreshLiveScreen();
       }, function(){});
       firebase.auth().onAuthStateChanged(function(u){
         window.__canLive = false;

@@ -401,8 +401,28 @@
       "alert": {
         ".validate": "newData.isBoolean()"
       },
+      "appTab": {
+        ".validate": "newData.isBoolean()"
+      },
+      "heading": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "sub": {
+        ".validate": "newData.isString() && newData.val().length <= 160"
+      },
+      "empty": {
+        ".validate": "newData.isString() && newData.val().length <= 160"
+      },
+      "pin": {
+        ".validate": "newData.isString() && newData.val().length <= 128"
+      },
       "updatedAt": {
         ".validate": "newData.isNumber()"
+      },
+      "pills": {
+        "$p": {
+          ".validate": "newData.isBoolean() && $p.matches(/^(call|line|react|notify|chat|share|profile|report)$/)"
+        }
       },
       "$other": {
         ".validate": false
@@ -479,6 +499,78 @@
         "$u": {
           ".write": "auth != null && auth.uid === $u",
           ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        }
+      }
+    },
+    "liveSchedule": {
+      ".read": true,
+      ".indexOn": [
+        "at"
+      ],
+      "$uid": {
+        ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (!newData.exists() || (root.child('liveApproved/' + $uid).val() === true || (root.child('liveSettings/who').val() === 'members' && (auth.token.email_verified === true || (auth.token.firebase.sign_in_provider !== 'password' && auth.token.firebase.sign_in_provider !== 'anonymous')))))))",
+        ".validate": "newData.hasChildren(['name','at'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "photo": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "platform": {
+          ".validate": "newData.isString() && newData.val().matches(/^(youtube|twitch|kick|facebook|tiktok|instagram|other)$/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() > now - 3600000 && newData.val() < now + 30 * 86400000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "liveFollows": {
+      "$c": {
+        ".read": "auth != null",
+        "$f": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $f || auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2')",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "liveHearts": {
+      "$c": {
+        ".read": true,
+        ".write": "auth != null",
+        ".validate": "newData.isNumber() && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || newData.val() === (data.exists() ? data.val() : 0) + 1)"
+      }
+    },
+    "liveReports": {
+      ".read": "auth != null && auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
+      ".indexOn": [
+        "ts"
+      ],
+      "$id": {
+        ".write": "auth != null && (auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2' || (!data.exists() && auth.token.firebase.sign_in_provider !== 'anonymous'))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['creator','by','reason','ts']) && newData.child('by').val() === auth.uid) || auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
+        "creator": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "reason": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "ts": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

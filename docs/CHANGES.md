@@ -12,6 +12,25 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 📺 Live screen + theater (Dec 15, latest)
+
+- **New 🔴 Live screen in the app**, right after Phone in the menu. It shows pill cards of everyone live right now (photo with a LIVE ring, name, what they're doing, platform, 👁 how many are watching here), then **Coming up**, then **🔴 Go live** for approved creators. Tap a pill to open the theater. Guests can open it too.
+- **whisperplusme.com/watch:** every live as a **profile card** (2 across on phones), the ⭐ Featured creator first, then **⏰ Coming up** with **🔔 Remind me**. Creators can **go live** or **plan their next live** at the bottom.
+- **The theater (/watch/<id>):**
+  - A big screen with the neon edge and a soft glow from the creator's photo.
+  - Under it: the creator's name, LIVE, time live and 👁 count.
+  - **Option pills:** 📞 Call · 🙋 Get in line · ❤️ Hearts (they float up on everyone's screen) · 🔔 Notify me · 💬 Chat (on computers it hides the chat for a wider screen) · 🔗 Share · 👤 Profile · ⛶ Full screen · 🚩 Report.
+  - Live chat sits on the right on computers and below on phones, and a **More live now** row sits at the bottom.
+- **For viewers:**
+  - **🔔 Notify me** means you always get an alert when that creator goes live, even if site-wide alerts are off.
+  - **🚩 Report** lets you pick a reason, and the report goes straight to your dashboard.
+  - When a live ends, the page shows their **next live** (with Remind me) and who else is live.
+- **Admin → 📡 Live now:**
+  - Live list with End.
+  - **🚩 Reports**: Look, End live, Ban or Dismiss. They also show in "Needs your attention" and on the tab's badge.
+  - **⏰ Coming up**: add or remove any creator's next live.
+  - **⚙️ Live settings**: who can go live, the ⭐ Featured creator, alert everyone on or off, show the 🔴 Live screen in the app on or off, the words on the Live page (title, line under it, "nobody's live" message), and which buttons show under the big screen.
+
 ## 🔴 Live Lounge (Dec 15, latest)
 
 Creators go live on TikTok, Instagram, YouTube, Twitch or Kick like they already do. Whisper+Me becomes where fans **watch, chat and get in line to call them**. It uses no video minutes of yours: the stream plays from YouTube's or Twitch's own servers.

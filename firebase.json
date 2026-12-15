@@ -130,6 +130,15 @@
             "value": "text/plain"
           }
         ]
+      },
+      {
+        "source": "/watch/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
       }
     ],
     "redirects": [],

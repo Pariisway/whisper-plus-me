@@ -337,14 +337,41 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   </section>
   <section class="card" id="sec-lives">
     <h2>🔴 Creators live from social media <span class="right"><a class="btn sm" href="/watch/" target="_blank" rel="noopener">Open the Live page ↗</a></span></h2>
-    <p class="help">Creators who tapped “I'm live” and pasted their TikTok, Instagram, YouTube or Twitch live. Fans watch and chat at whisperplusme.com/watch.</p>
+    <p class="help">Creators who tapped “I'm live” and pasted their TikTok, Instagram, YouTube or Twitch live. Fans watch, chat and line up for calls at whisperplusme.com/watch and on the 🔴 Live screen in the app.</p>
     <div id="lives-list" class="list"><div class="empty">Loading…</div></div>
-    <div class="row" style="margin-top:12px;gap:14px;flex-wrap:wrap">
-      <label class="field" style="margin:0;min-width:240px"><span>Who can go live</span>
-        <select class="in" id="lv-who" onchange="lvSave()"><option value="approved">Only creators I approve</option><option value="members">Any member with a confirmed email</option></select></label>
-      <div class="row" style="gap:10px;align-items:center"><button class="switch" id="lv-alert" role="switch" onclick="lvAlert()"></button><span>Send an alert to everyone when someone goes live <em class="help" style="margin:0">(max once per creator every 6 hours)</em></span></div>
+    <div id="lv-reports"></div>
+  </section>
+
+  <section class="card" id="sec-livesoon">
+    <h2>⏰ Coming up</h2>
+    <p class="help">Lives on the schedule. Creators add their own from the Live page; you can add or remove any here.</p>
+    <div id="lv-soon" class="list"></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">
+      <select class="in" id="lvs-who" style="max-width:220px"></select>
+      <input class="in" id="lvs-at" type="datetime-local" style="max-width:220px">
+      <input class="in grow" id="lvs-title" maxlength="80" placeholder="What it is (e.g. Q&A night)">
+      <button class="btn main" onclick="lvSoonAdd()">➕ Add</button>
     </div>
-    <p class="help" id="lv-approved" style="margin-top:10px"></p>
+  </section>
+
+  <section class="card" id="sec-liveset">
+    <h2>⚙️ Live settings</h2>
+    <div class="row" style="gap:14px;flex-wrap:wrap">
+      <label class="field" style="margin:0;min-width:240px"><span>Who can go live</span>
+        <select class="in" id="lv-who" onchange="lvSet('who', this.value)"><option value="approved">Only creators I approve</option><option value="members">Any member with a confirmed email</option></select></label>
+      <label class="field" style="margin:0;min-width:240px"><span>⭐ Featured creator <em>· shows first while live</em></span>
+        <select class="in" id="lv-pin" onchange="lvSet('pin', this.value)"></select></label>
+    </div>
+    <p class="help" id="lv-approved" style="margin-top:6px"></p>
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span>📣 Alert everyone when someone goes live <em class="help" style="margin:0">(fans who tapped 🔔 Notify me always get one · max once per creator every 6 hours)</em></span><button class="switch" id="lv-alert" role="switch" onclick="lvToggle('alert')"></button></div>
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span>📱 Show the 🔴 Live screen in the app menu</span><button class="switch" id="lv-apptab" role="switch" onclick="lvToggle('appTab')"></button></div>
+    <h3 style="margin:18px 0 6px;font-size:15px">Words on the Live page</h3>
+    <label class="field"><span>Title</span><input class="in" id="lv-heading" maxlength="60" placeholder="Live now"></label>
+    <label class="field"><span>Line under it</span><input class="in" id="lv-sub" maxlength="160" placeholder="Creators streaming right now. Tap one to watch, chat and get in line for a call."></label>
+    <label class="field"><span>When nobody's live</span><input class="in" id="lv-empty" maxlength="160" placeholder="When a creator goes live, they show up here."></label>
+    <h3 style="margin:18px 0 6px;font-size:15px">Buttons under the big screen</h3>
+    <div class="row" id="lv-pills" style="flex-wrap:wrap;gap:8px"></div>
+    <div class="row" style="margin-top:14px"><button class="btn main" onclick="lvSaveWords()">💾 Save words</button><span class="help" id="lv-status" style="margin:0"></span></div>
   </section>
   <section class="card">
     <h2>🎙️ Live mics</h2>
@@ -1157,11 +1184,13 @@ function renderGlance() {
   if (ready) a.push(["", `💸 <b>${ready} creator${ready > 1 ? "s are" : " is"}</b> at $50+ and ready for a payout.`, `<button class="btn sm" onclick="go('money','sec-payouts')">See who</button>`]);
   const oldRooms = Object.values(S.rooms).filter(r => r && !r.closing && Date.now() - (r.createdAt || Date.now()) > 3 * 3600 * 1000).length;
   if (oldRooms) a.push(["", `🏠 <b>${oldRooms} member room${oldRooms > 1 ? "s have" : " has"}</b> been open over 3 hours. They may be abandoned.`, `<button class="btn sm" onclick="go('live')">Check</button>`]);
+  const lvRep = Object.keys(LV.reports || {}).length;
+  if (lvRep) a.push(["red", `🚩 <b>${lvRep} live${lvRep > 1 ? "s were" : " was"} reported</b> by viewers.`, `<button class="btn sm red" onclick="go('live','sec-lives')">Look</button>`]);
   if (S.mgTodo) a.push(["", `⭐ <b>${S.mgTodo} M&amp;G${S.mgTodo > 1 ? "s need" : " needs"}</b> your review.`, `<button class="btn sm" onclick="go('dates','sec-mgreview')">Review</button>`]);
   if (S.orgCount) a.push(["", `🏥 <b>Old Organization data</b> is still stored (${S.orgCount} records). Back it up and delete it.`, `<button class="btn sm" onclick="go('safety','sec-org')">Clean up</button>`]);
   if (ld.loadedOnce && ld.cfg.mode === "videos" && !Object.keys(ld.cfg.playlist || {}).length) a.push(["", `🎬 The landing page is set to videos but the playlist is empty.`, `<button class="btn sm" onclick="go('landing')">Add videos</button>`]);
   $("attention").innerHTML = a.length ? a.map(x => `<div class="alert ${x[0]}"><div class="grow">${x[1]}</div>${x[2]}</div>`).join("") : `<div class="alert ok"><div class="grow">✅ All good. Nothing needs you right now.</div></div>`;
-  const n = $("nav-n-live"); n.hidden = !stuck; n.textContent = stuck;
+  const n = $("nav-n-live"); n.hidden = !(stuck + lvRep); n.textContent = stuck + lvRep;
   const nm2 = $("nav-n-money"); nm2.hidden = !ready; nm2.textContent = ready;
   const nmg = $("nav-n-mg"); if (nmg) { nmg.hidden = !S.mgTodo; nmg.textContent = S.mgTodo; }
 }
@@ -1682,38 +1711,79 @@ async function ctSave() {
 function ctReset() { $("ct-email").value = CT_DEFAULT; ctSave(); }
 
 
-/* ───────── 🔴 Live Lounge (public/watch, functions-nights/live.js) ───────── */
-const LV = { lives: {}, approved: {}, settings: { who: "approved", alert: true }, started: false };
+/* ───────── 🔴 Live (public/watch, functions-nights/live.js) ───────── */
+const LV_PILLS = [["call", "📞 Call"], ["line", "🙋 Get in line"], ["react", "❤️ Hearts"], ["notify", "🔔 Notify me"], ["chat", "💬 Chat"], ["share", "🔗 Share"], ["profile", "👤 Profile"], ["report", "🚩 Report"]];
+const LV = { lives: {}, approved: {}, soon: {}, reports: {}, settings: { who: "approved", alert: true, appTab: true, pills: {} }, started: false, wordsLoaded: false };
 function lvStart() {
   if (LV.started) return; LV.started = true;
   db.ref("lives").on("value", s => { LV.lives = s.val() || {}; lvPaint(); });
   db.ref("liveApproved").on("value", s => { LV.approved = s.val() || {}; lvPaint(); });
-  db.ref("liveSettings").on("value", s => { LV.settings = Object.assign({ who: "approved", alert: true }, s.val() || {}); lvPaint(); });
+  db.ref("liveSchedule").on("value", s => { LV.soon = s.val() || {}; lvPaint(); });
+  db.ref("liveReports").orderByChild("ts").limitToLast(30).on("value", s => { LV.reports = s.val() || {}; lvPaint(); try { renderGlance(); } catch (e) {} });
+  db.ref("liveSettings").on("value", s => { LV.settings = Object.assign({ who: "approved", alert: true, appTab: true, pills: {} }, s.val() || {}); lvPaint(); });
 }
+function lvWhen(ts) { return new Date(ts).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
 function lvPaint() {
   const el = $("lives-list"); if (!el) return;
+  const st = LV.settings;
   const list = Object.entries(LV.lives).filter(([, v]) => v && v.url).sort((a, b) => (b[1].startedAt || 0) - (a[1].startedAt || 0));
-  el.innerHTML = list.length ? list.map(([uid, v]) => `<div class="item">${ava(S.users[uid] || { photo: v.photo, name: v.name })}<div class="who"><b>${h(v.name)} <span class="pill bad">LIVE</span></b><span>${h(v.title || "")}${v.title ? " · " : ""}on ${h(v.platform)} · started ${ago(v.startedAt)}</span></div>
+  el.innerHTML = list.length ? list.map(([uid, v]) => `<div class="item">${ava(S.users[uid] || { photo: v.photo, name: v.name })}<div class="who"><b>${h(v.name)} <span class="pill bad">LIVE</span>${st.pin === uid ? ` <span class="pill">⭐ Featured</span>` : ""}</b><span>${h(v.title || "")}${v.title ? " · " : ""}on ${h(v.platform)} · started ${ago(v.startedAt)}</span></div>
     <div class="acts"><a class="btn sm" href="/watch/${encodeURIComponent(uid)}" target="_blank" rel="noopener">Watch ↗</a><a class="btn sm" href="${h(v.url)}" target="_blank" rel="noopener">Their link ↗</a><button class="btn sm red" onclick="lvEnd(${j(uid)})">End</button></div></div>`).join("")
     : `<div class="empty">Nobody's live right now.</div>`;
-  $("lv-who").value = LV.settings.who;
-  $("lv-alert").classList.toggle("on", LV.settings.alert !== false); $("lv-alert").setAttribute("aria-checked", LV.settings.alert !== false);
+  /* reports */
+  const reps = Object.entries(LV.reports).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+  $("lv-reports").innerHTML = reps.length ? `<h3 style="margin:16px 0 8px;font-size:15px">🚩 Reports <span class="pill bad">${reps.length}</span></h3><div class="list">` + reps.map(([id, r]) => `<div class="item"><div class="who"><b>${h(r.name || nm(r.creator))}${LV.lives[r.creator] ? ` <span class="pill bad">LIVE</span>` : ""}</b><span>${h(r.reason)} · from ${h(nm(r.by))} · ${ago(r.ts)}</span></div>
+    <div class="acts">${LV.lives[r.creator] ? `<a class="btn sm" href="/watch/${encodeURIComponent(r.creator)}" target="_blank" rel="noopener">Look ↗</a><button class="btn sm red" onclick="lvEnd(${j(r.creator)})">End live</button>` : ""}<button class="btn sm red" onclick="ban(${j(r.creator)},true)">🚫 Ban</button><button class="btn sm" onclick="lvRepDone(${j(id)})">Dismiss</button></div></div>`).join("") + `</div>` : "";
+  /* coming up */
+  const soon = Object.entries(LV.soon).filter(([, v]) => v && v.at).sort((a, b) => a[1].at - b[1].at);
+  $("lv-soon").innerHTML = soon.length ? soon.map(([uid, v]) => `<div class="item">${ava(S.users[uid] || { photo: v.photo, name: v.name })}<div class="who"><b>${h(v.name)}</b><span>⏰ ${lvWhen(v.at)}${v.title ? " · " + h(v.title) : ""}</span></div><div class="acts"><button class="btn sm red" onclick="lvSoonDel(${j(uid)})">Remove</button></div></div>`).join("") : `<div class="empty">Nothing on the schedule.</div>`;
+  const people = Object.keys(LV.approved).concat(Object.keys(LV.lives)).filter((v, i, a) => a.indexOf(v) === i);
+  const whoSel = $("lvs-who"), keepWho = whoSel.value;
+  whoSel.innerHTML = `<option value="">Pick a creator…</option>` + people.map(u => `<option value="${h(u)}">${h(nm(u))}</option>`).join("");
+  whoSel.value = keepWho;
+  if (!$("lvs-at").value) { const d = new Date(Date.now() + 864e5); d.setMinutes(0, 0, 0); $("lvs-at").value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
+  /* settings */
+  $("lv-who").value = st.who;
+  const pinSel = $("lv-pin");
+  pinSel.innerHTML = `<option value="">Nobody</option>` + people.map(u => `<option value="${h(u)}">${h(nm(u))}</option>`).join("");
+  pinSel.value = st.pin || "";
+  for (const [k, id] of [["alert", "lv-alert"], ["appTab", "lv-apptab"]]) { const on = st[k] !== false; $(id).classList.toggle("on", on); $(id).setAttribute("aria-checked", on); }
+  if (!LV.wordsLoaded) { $("lv-heading").value = st.heading || ""; $("lv-sub").value = st.sub || ""; $("lv-empty").value = st.empty || ""; LV.wordsLoaded = true; }
+  $("lv-pills").innerHTML = LV_PILLS.map(([k, label]) => { const on = (st.pills || {})[k] !== false; return `<button class="btn sm ${on ? "teal" : ""}" onclick="lvPill('${k}')">${on ? "✓ " : "✕ "}${h(label)}</button>`; }).join("");
   const ok = Object.keys(LV.approved);
-  $("lv-approved").innerHTML = LV.settings.who === "members" ? "Any member with a confirmed email can go live. You can still end anyone's live here, and ban them in 👥 People."
+  $("lv-approved").innerHTML = st.who === "members" ? "Any member with a confirmed email can go live. You can still end anyone's live, and ban them in 👥 People."
     : ok.length ? "Approved to go live: <b>" + ok.map(u => h(nm(u))).join(", ") + "</b>. Add or remove someone in 👥 People → Open → 🔴." : "Nobody is approved yet. Go to 👥 People → Open someone → <b>🔴 Let them go live</b>.";
 }
-async function lvSave() { await safely(() => db.ref("liveSettings").set({ who: $("lv-who").value, alert: LV.settings.alert !== false, updatedAt: Date.now() }), "Saved"); }
-async function lvAlert() { LV.settings.alert = LV.settings.alert === false; await safely(() => db.ref("liveSettings").set({ who: LV.settings.who, alert: LV.settings.alert, updatedAt: Date.now() }), LV.settings.alert ? "Alerts on" : "Alerts off"); }
+function lvWrite(patch, msg) {
+  const st = Object.assign({}, LV.settings, patch, { updatedAt: Date.now() });
+  const clean = { who: st.who === "members" ? "members" : "approved", alert: st.alert !== false, appTab: st.appTab !== false, updatedAt: st.updatedAt, pills: {} };
+  for (const k of ["heading", "sub", "empty", "pin"]) if (st[k]) clean[k] = String(st[k]).slice(0, k === "heading" ? 60 : k === "pin" ? 128 : 160);
+  for (const [k] of LV_PILLS) clean.pills[k] = (st.pills || {})[k] !== false;
+  return safely(() => db.ref("liveSettings").set(clean), msg || "Saved");
+}
+function lvSet(k, v) { lvWrite({ [k]: v }); }
+function lvToggle(k) { lvWrite({ [k]: LV.settings[k] === false }, (LV.settings[k] === false ? "Turned on" : "Turned off")); }
+function lvPill(k) { const p = Object.assign({}, LV.settings.pills || {}); p[k] = p[k] === false; lvWrite({ pills: p }, p[k] ? "Button shown" : "Button hidden"); }
+async function lvSaveWords() { const ok = await lvWrite({ heading: $("lv-heading").value.trim(), sub: $("lv-sub").value.trim(), empty: $("lv-empty").value.trim() }, "Live page words saved"); if (ok) $("lv-status").textContent = "✅ Saved. Visitors see it on their next visit."; }
 async function lvEnd(uid) {
   if (!await dialog({ title: "End " + nm(uid) + "'s live?", body: "Their Live page closes for everyone and their line is cleared. Their stream on the other app keeps going.", ok: "End it", danger: true })) return;
   await safely(() => Promise.all([db.ref("lives/" + uid).remove(), db.ref("liveQueue/" + uid).remove()]), "Live ended");
-  logAct("Ended " + nm(uid) + "'s live");
 }
 async function lvApprove(uid) {
   const yes = !LV.approved[uid];
   const ok = await safely(() => db.ref("liveApproved/" + uid).set(yes ? true : null), yes ? nm(uid) + " can go live now" : nm(uid) + " can't go live anymore");
-  if (ok) { if (yes) LV.approved[uid] = true; else delete LV.approved[uid]; const b = $("lv-btn-" + uid); if (b) b.textContent = yes ? "🔴 Can go live ✓ (tap to remove)" : "🔴 Let them go live"; logAct((yes ? "Let " : "Stopped ") + nm(uid) + (yes ? " go live" : " going live")); }
+  if (ok) { if (yes) LV.approved[uid] = true; else delete LV.approved[uid]; const b = $("lv-btn-" + uid); if (b) b.textContent = yes ? "🔴 Can go live ✓ (tap to remove)" : "🔴 Let them go live"; }
 }
+async function lvSoonAdd() {
+  const uid = $("lvs-who").value, at = new Date($("lvs-at").value).getTime();
+  if (!uid) { toast("Pick a creator", true); return; }
+  if (!at || at < Date.now()) { toast("Pick a time in the future", true); return; }
+  const u = S.users[uid] || LV.lives[uid] || {};
+  await safely(() => db.ref("liveSchedule/" + uid).set({ name: String(u.name || nm(uid)).slice(0, 60), photo: String(u.photo || "").slice(0, 500), title: $("lvs-title").value.trim().slice(0, 80), at }), "Added to Coming up");
+  $("lvs-title").value = "";
+}
+async function lvSoonDel(uid) { await safely(() => db.ref("liveSchedule/" + uid).remove(), "Removed"); }
+async function lvRepDone(id) { await safely(() => db.ref("liveReports/" + id).remove(), "Report dismissed"); }
 /* ───────── 📧 Email members (functions-nights/blast.js) ───────── */
 async function emCall(d) { const r = await firebase.functions().httpsCallable("adminEmail")(d); return r.data || {}; }
 async function emLoad() {

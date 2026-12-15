@@ -19,12 +19,18 @@ module.exports = function ({ rtdb, logger, APP_URL, sendToDevices }) {
   /** A creator just went live: alert members who turned alerts on. */
   async function onLiveStart(uid, live) {
     if (!live || !live.url) return 0;
+    await rtdb.ref(`liveSchedule/${uid}`).set(null).catch(() => {});   // they're live: drop their "coming up" card
+    await rtdb.ref(`liveHearts/${uid}`).set(null).catch(() => {});     // hearts start at 0 each live
     const st = (await rtdb.ref("liveSettings").once("value")).val() || {};
-    if (st.alert === false) return 0;
     const last = Number((await rtdb.ref(`liveAlerts/${uid}`).once("value")).val()) || 0;
     if (Date.now() - last < COOLDOWN) return 0;
+    /* Who hears about it: people who tapped 🔔 Notify me on this creator, always;
+       plus everyone with alerts on, if the admin has that switched on. */
+    const followers = (await rtdb.ref(`liveFollows/${uid}`).once("value")).val() || {};
+    if (st.alert === false && !Object.keys(followers).length) return 0;
     await rtdb.ref(`liveAlerts/${uid}`).set(Date.now());
-    const tokens = (await rtdb.ref("fcmTokens").once("value")).val() || {};
+    const all = st.alert === false ? {} : ((await rtdb.ref("fcmTokens").once("value")).val() || {});
+    const tokens = Object.assign({}, all); for (const f of Object.keys(followers)) tokens[f] = true;
     const name = clean(live.name).slice(0, 40) || "Someone";
     const url = `${APP_URL}/watch/${encodeURIComponent(uid)}`;
     const msg = {
@@ -62,6 +68,9 @@ module.exports = function ({ rtdb, logger, APP_URL, sendToDevices }) {
     for (const [uid, l] of Object.entries(lives)) if (!l || now - Number(l.startedAt || 0) > MAX_LIVE) upd[`lives/${uid}`] = null;
     const on = uid => lives[uid] && upd[`lives/${uid}`] === undefined;
     for (const c of Object.keys(queue)) if (!on(c)) upd[`liveQueue/${c}`] = null;
+    const [hearts, sched] = await Promise.all(["liveHearts", "liveSchedule"].map(p => rtdb.ref(p).once("value").then(s => s.val() || {})));
+    for (const c of Object.keys(hearts)) if (!on(c)) upd[`liveHearts/${c}`] = null;
+    for (const [c, v] of Object.entries(sched)) if (!v || Number(v.at || 0) < now - 3 * 3600e3) upd[`liveSchedule/${c}`] = null;
     for (const [c, people] of Object.entries(pres)) {
       if (!on(c)) { upd[`livePresence/${c}`] = null; continue; }
       for (const [u, ts] of Object.entries(people || {})) if (now - Number(ts) > 3 * 3600e3) upd[`livePresence/${c}/${u}`] = null;

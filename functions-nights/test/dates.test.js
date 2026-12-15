@@ -1551,13 +1551,22 @@ async function test(name, fn) {
     assert.strictEqual(await L.onLiveStart("star1", { name: "Tiara Marie", url: "https://x" }), 0, "no second alert within 6 hours");
     await fa.database().ref("liveSettings/alert").set(false);
     assert.strictEqual(await L.onLiveStart("star2", { name: "DJ", url: "https://x" }), 0, "admin can turn alerts off");
+    // …but people who tapped 🔔 Notify me on that creator still hear about it, and their "coming up" card goes away
+    await fa.database().ref("liveFollows/star3/fanB").set(Date.now());
+    await fa.database().ref("liveSchedule/star3").set({ name: "Mo", at: Date.now() + 3600e3 });
+    assert.strictEqual(await L.onLiveStart("star3", { name: "Mo", url: "https://x" }), 1, "only the follower");
+    assert.strictEqual((await fa.database().ref("liveSchedule/star3").once("value")).val(), null);
     await fa.database().ref("lives/star1").set({ name: "Tiara Marie", url: "https://x", platform: "youtube", startedAt: Date.now() });
     assert.strictEqual(await L.onFanReady("star1", "fanA", { name: "A", ts: 1 }, { name: "A", ts: 1, ready: Date.now() }), true);
     assert.ok(/Tiara Marie is ready for you/.test(JSON.stringify(fa.__pushes.slice(-1))));
     assert.strictEqual(await L.onFanReady("star1", "fanA", { ready: 1 }, { ready: 1 }), false, "no repeat alert");
     await fa.database().ref("lives/old1").set({ name: "Old", url: "https://x", platform: "twitch", startedAt: Date.now() - 11 * 3600e3 });
     await fa.database().ref("liveQueue/old1/fanB").set({ name: "B", ts: 1 });
+    await fa.database().ref("liveHearts/old1").set(40);
+    await fa.database().ref("liveSchedule/past1").set({ name: "P", at: Date.now() - 5 * 3600e3 });
     await L.sweep();
+    assert.strictEqual((await fa.database().ref("liveHearts/old1").once("value")).val(), null);
+    assert.strictEqual((await fa.database().ref("liveSchedule/past1").once("value")).val(), null, "past 'coming up' cards clear");
     assert.strictEqual((await fa.database().ref("lives/old1").once("value")).val(), null);
     assert.strictEqual((await fa.database().ref("liveQueue/old1").once("value")).val(), null);
     assert.ok((await fa.database().ref("lives/star1").once("value")).val(), "a fresh live stays");
