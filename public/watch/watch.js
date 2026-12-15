@@ -13,7 +13,7 @@
   var ADMIN = "v6aIXY12MDY9ci1wWJmCiLOAKoG2";
   var db, me = null, myProfile = {}, creator = "", live = null;
   var cfg = { who: "approved", alert: true, pills: {} };
-  var lives = {}, counts = {}, soon = {};
+  var lives = {}, counts = {}, soon = {}, filler = { on: false, list: {} }, fIdx = 0;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var isMember = function () { return !!(me && !me.isAnonymous); };
@@ -111,13 +111,66 @@
     }, function (e) { toast("Couldn't save: " + e.message); });
   }
 
+
+  /* ═════════ 📺 "While you wait" videos (Admin → Live now → While nobody's live) ═════════
+     YouTube, TikTok and Instagram links play in their own players; uploaded MP4s play
+     here and roll to the next one by themselves. */
+  function fillerList() {
+    return Object.keys(filler.list || {}).map(function (k) { return filler.list[k]; }).filter(function (v) { return v && v.url; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  }
+  function fillerPlayer(v) {
+    var u; try { u = new URL(v.url); } catch (e) { return ""; }
+    var h = u.hostname.replace(/^www\.|^m\./, ""), p = u.pathname.split("/").filter(Boolean);
+    if (h === "youtube.com" || h === "youtu.be") {
+      var id = h === "youtu.be" ? p[0] : (u.searchParams.get("v") || ((p[0] === "shorts" || p[0] === "live" || p[0] === "embed") ? p[1] : ""));
+      if (id && /^[\w-]{6,20}$/.test(id)) return "<iframe src='https://www.youtube.com/embed/" + id + "?autoplay=1&mute=1&playsinline=1&loop=1&playlist=" + id + "&rel=0' allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowfullscreen title='" + esc(v.title || "Video") + "'></iframe>";
+    }
+    if ((h === "tiktok.com" || h.slice(-11) === ".tiktok.com") && p[1] === "video" && /^\d{8,25}$/.test(p[2] || ""))
+      return "<iframe src='https://www.tiktok.com/player/v1/" + p[2] + "?autoplay=1&loop=1&music_info=0&description=0' allow='autoplay; fullscreen' allowfullscreen title='" + esc(v.title || "Video") + "'></iframe>";
+    if (h === "instagram.com" && (p[0] === "reel" || p[0] === "p") && /^[\w-]{5,20}$/.test(p[1] || ""))
+      return "<iframe src='https://www.instagram.com/" + p[0] + "/" + p[1] + "/embed' allow='autoplay; fullscreen' title='" + esc(v.title || "Video") + "'></iframe>";
+    return "<video id='w-fvid' src='" + esc(v.url) + "' autoplay muted playsinline" + (fillerList().length < 2 ? " loop" : "") + " preload='metadata'></video>";
+  }
+  function isTall(v) { return /tiktok\.com|instagram\.com|\/shorts\//.test(v.url || ""); }
+  function fillerHTML(intro) {
+    var list = fillerList(); if (!filler.on || !list.length) return "";
+    fIdx = ((fIdx % list.length) + list.length) % list.length;
+    var v = list[fIdx];
+    return "<section class='w-wait' id='w-wait'>" +
+      "<div class='w-wait-top'><b>📺 " + esc(filler.title || "While you wait") + "</b><span>" + esc(intro || "Nobody's live this minute. Enjoy these until someone goes live.") + "</span></div>" +
+      "<div class='w-stage" + (isTall(v) ? " tall" : "") + "' id='w-fstage'>" + fillerPlayer(v) + "</div>" +
+      "<div class='w-pills w-mt'>" +
+        (list.length > 1 ? list.map(function (x, i) { return "<button class='w-pill" + (i === fIdx ? " on" : "") + "' data-f='" + i + "'>" + (i === fIdx ? "▶ " : "") + esc(x.title || "Video " + (i + 1)) + "</button>"; }).join("") +
+          "<button class='w-pill' data-f='next'>⏭ Next</button>" : "") +
+        "<button class='w-pill' data-f='sound'>🔊 Sound</button>" +
+      "</div></section>";
+  }
+  function wireFiller(intro) {
+    var box = $("w-wait"); if (!box) return;
+    box.querySelectorAll("[data-f]").forEach(function (b) {
+      b.onclick = function () {
+        var f = b.dataset.f;
+        if (f === "sound") {
+          var vid = $("w-fvid"); if (vid) { vid.muted = !vid.muted; b.textContent = vid.muted ? "🔊 Sound" : "🔇 Mute"; return; }
+          var fr = box.querySelector("iframe"); if (fr && /youtube/.test(fr.src)) { fr.src = fr.src.replace("mute=1", "mute=0"); b.textContent = "🔊 On"; return; }
+          toast("Tap the video to turn the sound on"); return;
+        }
+        fIdx = f === "next" ? fIdx + 1 : Number(f);
+        box.outerHTML = fillerHTML(intro); wireFiller(intro);
+      };
+    });
+    var vid = $("w-fvid");
+    if (vid && fillerList().length > 1) vid.onended = function () { fIdx++; var b2 = $("w-wait"); if (b2) { b2.outerHTML = fillerHTML(intro); wireFiller(intro); } };
+  }
+
   /* ═════════ /watch — every live as a profile card ═════════ */
   function renderList() {
     document.title = (cfg.heading || "Live now") + " | Whisper+Me";
     $("w-share").hidden = true;
     $("w-main").innerHTML =
       "<section class='w-hero'><h1><i class='w-dot'></i> " + esc(cfg.heading || "Live now") + "</h1><p>" + esc(cfg.sub || "Creators streaming right now. Tap one to watch, chat and get in line for a call.") + "</p></section>" +
-      "<div class='w-grid' id='w-grid'></div><div id='w-soon'></div><div id='w-golive'></div>";
+      "<div id='w-fill'></div><div class='w-grid' id='w-grid'></div><div id='w-soon'></div><div id='w-golive'></div>";
     paintList();
     canGoLive(paintGoLive);
   }
@@ -126,6 +179,10 @@
     var list = sortedLives();
     g.innerHTML = list.length ? list.map(liveCard).join("") :
       "<div class='w-empty'><div class='w-empty-ic'>📡</div><b>Nobody's live right now</b><span>" + esc(cfg.empty || "When a creator goes live, they show up here.") + "</span></div>";
+    /* nobody live → the "while you wait" videos sit on top (only re-drawn when that changes, so a video isn't restarted) */
+    var fb = $("w-fill"), want = list.length ? "" : (filler.on && fillerList().length ? "on:" + fillerList().length : "");
+    if (fb && fb.dataset.k !== want) { fb.dataset.k = want; fb.innerHTML = want ? fillerHTML() : ""; wireFiller(); }
+    if (want) g.innerHTML = "<div class='w-empty slim'><span>" + esc(cfg.empty || "When a creator goes live, they show up here.") + "</span></div>";
     var s = sortedSoon(), box = $("w-soon");
     box.innerHTML = s.length ? "<h2 class='w-h2'>⏰ Coming up</h2><div class='w-soon-list'>" + s.map(soonCard).join("") + "</div>" : "";
     wireRemind(box);
@@ -195,8 +252,8 @@
     $("w-main").innerHTML = "<div class='w-empty w-ended'><div class='w-empty-ic'>🌙</div><b>This live has ended</b><span>Thanks for coming through. You can still call them or say hi on their profile.</span>" +
       (next ? "<div class='w-soon w-mt'><img src='" + esc(next.photo || DEF_PHOTO) + "' alt=''><div><b>Next live</b><span>" + esc(next.title || "") + "</span><small>⏰ " + when(next.at) + "</small></div><button class='w-pill sm' data-remind='" + esc(creator) + "'>🔔 Remind me</button></div>" : "") +
       "<div class='w-row w-mt'><a class='w-btn w-btn-main' href='/?openProfile=" + encodeURIComponent(creator) + "'>See their profile</a><a class='w-btn' href='/watch/'>Who else is live</a></div></div>" +
-      (others.length ? "<h2 class='w-h2'>Live now</h2><div class='w-more-row'>" + others.map(morePill).join("") + "</div>" : "");
-    wireRemind();
+      (others.length ? "<h2 class='w-h2'>Live now</h2><div class='w-more-row'>" + others.map(morePill).join("") + "</div>" : fillerHTML("Watch something while you wait for the next live."));
+    wireRemind(); wireFiller("Watch something while you wait for the next live.");
   }
 
   function paintTheater() {
@@ -436,6 +493,7 @@
     db.ref("lives").on("value", function (s) { lives = s.val() || {}; if (started) { if (creator) paintMore(); else paintList(); } });
     db.ref("livePresence").on("value", function (s) { var c = {}; s.forEach(function (x) { c[x.key] = x.numChildren(); }); counts = c; if (started) { if (creator) { paintInfo(); var w = $("w-watching"); if (w) w.textContent = (counts[creator] || 0) > 1 ? counts[creator] + " here" : ""; } else paintList(); } });
     db.ref("liveSchedule").orderByChild("at").limitToFirst(20).on("value", function (s) { soon = s.val() || {}; if (started && !creator) paintList(); });
+    db.ref("liveFiller").on("value", function (s) { filler = Object.assign({ on: false, list: {} }, s.val() || {}); if (started && !creator) { var fb = $("w-fill"); if (fb) fb.dataset.k = "x"; paintList(); } });
     firebase.auth().onAuthStateChanged(function (u) {
       me = u;
       if (!u) { firebase.auth().signInAnonymously().catch(function () { go(); }); return; }  /* guests can watch and read */

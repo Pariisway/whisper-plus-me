@@ -728,12 +728,12 @@ function deviceContent(type, i){
    sits one step LEFT of phone(0) rather than three steps right. */
 /* Order the screens appear in (menu, swipes, carousel). The numbers are the
    screen ids used everywhere else: 0 Phone, 1 Chat, 2 Map, 3 Profile, 4 Dates, 5 Live.
-   Live sits right after Phone; Dates between Chat and Map. Admin can hide Live
+   Live sits right after M&G; Dates between Chat and Live. Admin can hide Live
    (Admin → Live now → "Show the 🔴 Live tab in the app"). */
-var SCREEN_ORDER = [0, 5, 1, 4, 2, 3];
+var SCREEN_ORDER = [0, 1, 4, 5, 2, 3];
 function setLiveTab(on){
   var has = screens.indexOf("live") === 5;
-  if(on && !has){ screens.push("live"); SCREEN_ORDER = [0, 5, 1, 4, 2, 3]; }
+  if(on && !has){ screens.push("live"); SCREEN_ORDER = [0, 1, 4, 5, 2, 3]; }
   if(!on && has){ screens.pop(); SCREEN_ORDER = [0, 1, 4, 2, 3]; if(active === 5) active = 0; }
   return on !== has;
 }
@@ -769,9 +769,12 @@ function carouselShellStyle(offset){
     "-1": { x:-118, z:-140, ry:30,  s:0.78, op:0.5,  zi:3, pe:"auto" },
     "1":  { x:18,   z:-140, ry:-30, s:0.78, op:0.5,  zi:3, pe:"auto" },
     "-2": { x:-170, z:-280, ry:42,  s:0.6,  op:0,    zi:1, pe:"none" },
-    "2":  { x:70,   z:-280, ry:-42, s:0.6,  op:0,    zi:1, pe:"none" }
+    "2":  { x:70,   z:-280, ry:-42, s:0.6,  op:0,    zi:1, pe:"none" },
+    "-3": { x:-50,  z:-420, ry:0,   s:0.5,  op:0,    zi:0, pe:"none" },
+    "3":  { x:-50,  z:-420, ry:0,   s:0.5,  op:0,    zi:0, pe:"none" }
   };
-  var c = table[String(offset)] || table["0"];
+  /* Anything not in the table is far away: hide it. (Falling back to the center spot let a far screen cover the one in front.) */
+  var c = table[String(offset)] || table["3"];
   var transform = "translateX(" + c.x + "%) translateZ(" + c.z + "px) "
     + "rotateY(" + c.ry + "deg) scale(" + c.s + ")";
   return "display:flex!important;position:absolute!important;top:28px!important;left:50%!important;"
@@ -3889,7 +3892,8 @@ function livePhoneHTML(){
     + "<a href='/watch/' onclick='event.stopPropagation()'>See all</a></div>"
     + "<div class='lv-scroll'>"
     + (list.length ? list.map(function(e){ return livePill(e[0], e[1]); }).join("")
-       : "<div class='lv-empty'><span>📡</span><b>Nobody's live right now</b><small>" + sanitize(cfg.empty || "When a creator goes live, they show up here.") + "</small></div>")
+       : "<div class='lv-empty'><span>📡</span><b>Nobody's live right now</b><small>" + sanitize(cfg.empty || "When a creator goes live, they show up here.") + "</small>"
+         + (window.__liveFillerOn ? "<a class='lv-wait' href='/watch/' onclick='event.stopPropagation()'>▶ Watch while you wait</a>" : "") + "</div>")
     + (soon.length ? "<div class='lv-sub'>Coming up</div>" + soon.slice(0, 6).map(function(e){ return liveSoonPill(e[0], e[1]); }).join("") : "")
     + (window.__canLive ? "<a class='lv-go' href='/watch/?go=1' onclick='event.stopPropagation()'>🔴 Go live</a>" : "")
     + "</div>";
@@ -3924,6 +3928,7 @@ function refreshLiveScreen(){
       firebase.database().ref("livePresence").on("value", function(s){
         var c = {}; s.forEach(function(x){ c[x.key] = x.numChildren(); }); window.__liveCounts = c; refreshLiveScreen();
       }, function(){});
+      firebase.database().ref("liveFiller/on").on("value", function(s){ window.__liveFillerOn = s.val() === true; refreshLiveScreen(); }, function(){});
       firebase.database().ref("liveSettings").on("value", function(s){
         window.__liveCfg = s.val() || {};
         if(setLiveTab(window.__liveCfg.appTab !== false) && typeof currentUser !== "undefined" && currentUser) render();

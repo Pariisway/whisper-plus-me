@@ -354,6 +354,20 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
     </div>
   </section>
 
+  <section class="card" id="sec-livefill">
+    <h2>📺 While nobody's live <span class="right"><button class="switch" id="lf-on" role="switch" onclick="lfToggle()"></button></span></h2>
+    <p class="help">Videos that play on the Live page when nobody is streaming, so the theater never looks empty. <b>YouTube, TikTok or Instagram links are best</b>: they play from their own servers for free. Uploaded MP4s work too, but every view downloads the file from your Firebase storage, so keep them short (under 15 MB).</p>
+    <label class="field"><span>Title over the videos</span><input class="in" id="lf-title" maxlength="80" placeholder="While you wait" onchange="lfSaveTitle()"></label>
+    <div id="lf-list" class="list"></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">
+      <input class="in grow" id="lf-url" placeholder="Paste a YouTube, TikTok or Instagram video link">
+      <input class="in" id="lf-name" maxlength="80" placeholder="Short title (optional)" style="max-width:240px">
+      <button class="btn main" onclick="lfAdd()">➕ Add</button>
+      <label class="btn" style="cursor:pointer">⬆️ Upload MP4<input type="file" accept="video/mp4,video/webm" hidden onchange="lfUpload(this.files[0]);this.value=''"></label>
+    </div>
+    <p class="help" id="lf-status" style="margin:8px 0 0"></p>
+  </section>
+
   <section class="card" id="sec-liveset">
     <h2>⚙️ Live settings</h2>
     <div class="row" style="gap:14px;flex-wrap:wrap">
@@ -1097,7 +1111,7 @@ function start() {
   document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
   go((location.hash || "#start").slice(1) || "start");
   listenLive();
-  lvStart();
+  lvStart(); lfStart();
   refreshAll();
 }
 
@@ -1784,6 +1798,47 @@ async function lvSoonAdd() {
 }
 async function lvSoonDel(uid) { await safely(() => db.ref("liveSchedule/" + uid).remove(), "Removed"); }
 async function lvRepDone(id) { await safely(() => db.ref("liveReports/" + id).remove(), "Report dismissed"); }
+
+/* ───────── 📺 While nobody's live (liveFiller → public/watch) ───────── */
+const LF = { on: false, title: "", list: {} };
+function lfStart() { db.ref("liveFiller").on("value", s => { const v = s.val() || {}; LF.on = v.on === true; LF.title = v.title || ""; LF.list = v.list || {}; lfPaint(); }); }
+function lfKind(url) { return /youtu\.?be/.test(url) ? "▶️ YouTube" : /tiktok\.com/.test(url) ? "🎵 TikTok" : /instagram\.com/.test(url) ? "📸 Instagram" : "🎞️ Uploaded video"; }
+function lfSorted() { return Object.entries(LF.list).filter(([, v]) => v && v.url).sort((a, b) => (a[1].order || 0) - (b[1].order || 0)); }
+function lfPaint() {
+  if (!$("lf-list")) return;
+  $("lf-on").classList.toggle("on", LF.on); $("lf-on").setAttribute("aria-checked", LF.on);
+  if (document.activeElement !== $("lf-title")) $("lf-title").value = LF.title;
+  const list = lfSorted();
+  $("lf-list").innerHTML = list.length ? list.map(([id, v], i) => `<div class="item"><div class="who"><b>${i + 1}. ${h(v.title || "Untitled")}</b><span>${lfKind(v.url)} · <a href="${h(v.url)}" target="_blank" rel="noopener">open ↗</a></span></div>
+    <div class="acts">${i ? `<button class="btn sm" onclick="lfMove(${j(id)},-1)">↑</button>` : ""}${i < list.length - 1 ? `<button class="btn sm" onclick="lfMove(${j(id)},1)">↓</button>` : ""}<button class="btn sm red" onclick="lfDel(${j(id)})">Remove</button></div></div>`).join("")
+    : `<div class="empty">No videos yet. Paste a link below.</div>`;
+  $("lf-status").textContent = LF.on ? (list.length ? "✅ On: visitors see these when nobody's live." : "⚠️ It's on, but add at least one video.") : "Off: turn it on with the switch up top.";
+}
+async function lfToggle() { await safely(() => db.ref("liveFiller/on").set(!LF.on), LF.on ? "While-you-wait videos off" : "While-you-wait videos on"); }
+async function lfSaveTitle() { await safely(() => db.ref("liveFiller/title").set($("lf-title").value.trim().slice(0, 80)), "Title saved"); }
+function lfNextOrder() { return lfSorted().reduce((m, [, v]) => Math.max(m, v.order || 0), 0) + 1; }
+async function lfAdd(urlArg, nameArg) {
+  const url = (urlArg || $("lf-url").value).trim(), title = (nameArg || $("lf-name").value).trim().slice(0, 80);
+  if (!/^https:\/\//.test(url)) { toast("Paste a link that starts with https://", true); return; }
+  const ok = await safely(() => db.ref("liveFiller/list").push({ url: url.slice(0, 600), title, order: lfNextOrder() }), "Video added");
+  if (ok && !urlArg) { $("lf-url").value = ""; $("lf-name").value = ""; }
+  if (ok && !LF.on && !lfSorted().length) db.ref("liveFiller/on").set(true).catch(() => {});
+}
+async function lfUpload(f) {
+  if (!f) return;
+  if (f.size > 40 * 1024 * 1024) { toast("That video is over 40 MB. Shorten it or use a YouTube link instead.", true); return; }
+  $("lf-status").textContent = "Uploading " + f.name + "…";
+  const url = await safely(async () => { const ref = storage.ref("landingMedia/live_" + Date.now() + "_" + f.name.replace(/[^A-Za-z0-9._-]+/g, "-").slice(-40)); await ref.put(f, { contentType: f.type, cacheControl: "public,max-age=2592000" }); return ref.getDownloadURL(); }, null, "Upload failed");
+  if (url && typeof url === "string") await lfAdd(url, f.name.replace(/\.[^.]+$/, "").slice(0, 80));
+  else lfPaint();
+}
+async function lfDel(id) { await safely(() => db.ref("liveFiller/list/" + id).remove(), "Video removed"); }
+async function lfMove(id, dir) {
+  const list = lfSorted(), i = list.findIndex(([k]) => k === id), k2 = list[i + dir]; if (!k2) return;
+  const upd = {}; list.forEach(([k], n) => { upd[k + "/order"] = n + 1; });
+  upd[id + "/order"] = i + dir + 1; upd[k2[0] + "/order"] = i + 1;
+  await safely(() => db.ref("liveFiller/list").update(upd));
+}
 /* ───────── 📧 Email members (functions-nights/blast.js) ───────── */
 async function emCall(d) { const r = await firebase.functions().httpsCallable("adminEmail")(d); return r.data || {}; }
 async function emLoad() {

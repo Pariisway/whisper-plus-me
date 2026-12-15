@@ -573,6 +573,39 @@
           ".validate": false
         }
       }
+    },
+    "liveFiller": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'v6aIXY12MDY9ci1wWJmCiLOAKoG2'",
+      "on": {
+        ".validate": "newData.isBoolean()"
+      },
+      "title": {
+        ".validate": "newData.isString() && newData.val().length <= 80"
+      },
+      "list": {
+        "$id": {
+          ".validate": "newData.hasChildren(['url'])",
+          "url": {
+            ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 600"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "order": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "updatedAt": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }

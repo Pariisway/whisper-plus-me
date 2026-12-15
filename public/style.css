@@ -1732,3 +1732,4 @@ html, body { overflow-x: clip; }
 .lv-theater-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 22px; border-radius: 999px; font-weight: 800; color: #fff !important; text-decoration: none !important; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
 .lv-theater-btn:hover { border-color: rgba(255,59,92,.6); }
 .lv-pill { text-align: left; }
+.lv-wait { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; color: #fff !important; text-decoration: none !important; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }

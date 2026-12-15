@@ -12,6 +12,17 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 🔧 Map fix, Live next to M&G, 📺 videos while nobody's live (Dec 15, latest)
+
+- **Map works again.** With six screens, the one opposite the screen you picked was being drawn in the middle on top of it. Tapping Map showed the Live screen. Far-away screens are now hidden.
+- **Menu order:** Phone · Chat · M&G · **Live** · Map · Profile.
+- **📺 While nobody's live** (Admin → 📡 Live now):
+  - Turn it on, set the title, and add videos by pasting a YouTube, TikTok or Instagram link, or by uploading an MP4. You can reorder or remove them.
+  - When nobody is streaming, the Live page plays them in the big theater, with pills to pick a video, ⏭ Next and 🔊 Sound. Uploaded MP4s roll to the next one by themselves.
+  - They also show when a live ends.
+  - The app's Live screen shows a "▶ Watch while you wait" button.
+  - Links play from YouTube, TikTok or Instagram for free. Uploaded MP4s are downloaded from your storage on every view, so keep them short.
+
 ## 📺 Live screen + theater (Dec 15, latest)
 
 - **New 🔴 Live screen in the app**, right after Phone in the menu. It shows pill cards of everyone live right now (photo with a LIVE ring, name, what they're doing, platform, 👁 how many are watching here), then **Coming up**, then **🔴 Go live** for approved creators. Tap a pill to open the theater. Guests can open it too.
