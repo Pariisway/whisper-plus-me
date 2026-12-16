@@ -367,7 +367,7 @@ exports.createCoinCheckout = onRequest(
    POST /stripeWebhook  (Stripe → server, NOT called by client)
 ═══════════════════════════════════════════════════════════════ */
 exports.stripeWebhook = onRequest(
-  { secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET], rawBody: true },
+  { secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, GMAIL_PASS], rawBody: true },
   async (req, res) => {
     const stripe = require("stripe")(STRIPE_SECRET_KEY.value());
     const sig    = req.headers["stripe-signature"];
@@ -417,15 +417,19 @@ exports.stripeWebhook = onRequest(
              so transaction-level atomicity isn't needed; a plain
              read-then-write is simpler and doesn't have the same failure
              mode. */
-          const userSnapForCredit = await db.ref("users/" + uid + "/name").once("value");
-          if (!userSnapForCredit.exists()) {
-            console.error("Stripe payment succeeded but user no longer exists:", uid, "session:", session.id);
+          /* FIX: this used to check users/{uid}/name, so a buyer who hadn't set a name yet
+             paid and got NO coins (and the purchase was marked done). Check the account instead. */
+          let accountExists = true;
+          try { await admin.auth().getUser(uid); } catch (e) { accountExists = false; }
+          if (!accountExists) {
+            console.error("Stripe payment succeeded but the account is gone — refund it in Stripe:", uid, "session:", session.id);
+            await db.ref("coinPurchases/orphaned/" + session.id).set({ uid, qty, ts: Date.now() });
           } else {
             await addTo("users/" + uid + "/coins", qty);   // never loses a coin spent at the same moment
           }
           /* Use session ID as key for idempotency */
           await db.ref("coinPurchases/sessions/" + session.id).set({
-            uid, qty, amountUsd: qty * 3, sessionId: session.id, ts: Date.now()
+            uid, qty, amountUsd: Math.round(Number(session.amount_total || qty * 300)) / 100, sessionId: session.id, ts: Date.now(), via: "webhook"
           });
           /* Also log under user for purchase history */
           await db.ref("coinPurchases/byUser/" + uid + "/" + Date.now()).set({
@@ -487,7 +491,9 @@ exports.createStripeConnectLink = onRequest(
 
       if (!accountId) {
         const account = await stripe.accounts.create({
-          type: "express", metadata: { uid: user.uid }
+          type: "express", country: "US",
+          capabilities: { transfers: { requested: true } },   /* what paying them their earnings needs */
+          metadata: { uid: user.uid }
         });
         accountId = account.id;
         await db.ref("users/" + user.uid + "/stripeAccountId").set(accountId);

@@ -12,6 +12,17 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 🪙 Coin bar + payments review (Dec 16, latest)
+
+Deploy with **`./update.sh "Coin bar and payment fixes" --money`**. The coin webhook and the payout setup link are in the main functions.
+
+- **🪙 Coin bar under the menu:** your balance and one-tap packs (5 · $15, **10 · $30**, 25 · $75, More → Profile). Guests see "Join free". Admin → 💰 Money → 🪙 Coin bar turns it on or off and sets the 3 packs and the word for coins. Packs start at 5 because the card fee is 30¢ + 2.9% per purchase.
+- **Fixed: buyers with no name lost their coins.** The coin webhook checked `users/{uid}/name`, so someone who paid before setting a name got no coins, and the purchase was still marked done. It now checks the account itself. If the account is truly gone, the purchase is listed under `coinPurchases/orphaned` so you can refund it in Stripe.
+- **Coins show up even if the webhook is slow or broken.** Coming back from Stripe, the app asks the new `confirmCoinCheckout` function, which checks the payment with Stripe directly and adds the coins. It uses the same "claim" as the webhook, so coins are never added twice.
+- **Purchase records use the amount actually paid** (Stripe's total), not qty × $3.
+- **The "new coin purchase" email to you works.** The webhook was missing the Gmail secret, so it failed quietly.
+- **Payout setup asks Stripe for the "transfers" ability** (US Express accounts). Payouts check that it's active before sending, with a clear "Stripe still needs info from them" message if not.
+
 ## 🔗 Share the Live page (Dec 15, latest)
 
 - **🔗 Share** buttons for the Live section itself: on the app's 🔴 Live screen (top right), and on whisperplusme.com/watch ("Share the Live page", plus the Share button in the top bar). They post whisperplusme.com/watch with a message about what Live is.

@@ -844,6 +844,43 @@ function renderMenu(){
 }
 
 /* ═══════════════════════════════════════════
+   🪙 COIN BAR (under the menu): your balance + one-tap coin packs.
+   Packs, the words and on/off: Admin → 💰 Money → 🪙 Coin bar (landing/coinBar).
+   Packs start at 5 so the card fee (30¢ + 2.9% per purchase) doesn't eat the site's $1 a coin.
+═══════════════════════════════════════════ */
+function coinBarCfg(){
+  var c = window.__coinBar || {};
+  var packs = Array.isArray(c.packs) ? c.packs.map(Number).filter(function(n){ return n >= 1 && n <= 500; }).slice(0, 4) : [];
+  return { on: c.on !== false, packs: packs.length ? packs : [5, 10, 25], label: c.label || "Coins" };
+}
+function coinBarHTML(){
+  var c = coinBarCfg();
+  if(!c.on) return "";
+  if(isGuest()) return "<div class='coin-bar' id='coinBar'><span class='cb-have'>🪙 <b>" + sanitize(c.label) + "</b> let you call creators 1-on-1</span>"
+    + "<button class='cb-pack main' onclick='promptGuestUpgrade(\"Coins\")'>Join free</button></div>";
+  var have = Number((window.me || {}).coins) || 0;
+  return "<div class='coin-bar' id='coinBar' role='group' aria-label='Buy coins'>"
+    + "<span class='cb-have'>🪙 <b class='dash-coin-count'>" + have + "</b> " + sanitize(c.label.toLowerCase()) + "</span>"
+    + "<span class='cb-packs'>" + c.packs.map(function(n, i){
+        return "<button class='cb-pack" + (i === 1 ? " main" : "") + "' onclick='cbBuy(this," + n + ")'><b>" + n + "</b> · $" + (n * 3) + "</button>";
+      }).join("") + "<button class='cb-pack more' onclick='setActive(3)' aria-label='More coin options in Profile'>More</button></span>"
+    + "</div>";
+}
+window.cbBuy = function(btn, n){
+  if(btn.disabled) return;
+  btn.disabled = true; var t = btn.innerHTML; btn.innerHTML = "Opening…";
+  window.buyCoins(n).finally(function(){ setTimeout(function(){ btn.disabled = false; btn.innerHTML = t; }, 1500); });
+};
+(function(){
+  function go(){ try{ firebase.database().ref("landing/coinBar").on("value", function(s){
+    window.__coinBar = s.val() || {};
+    var el = document.getElementById("coinBar"), html = coinBarHTML();
+    if(el){ if(html) el.outerHTML = html; else el.remove(); }
+  }, function(){}); }catch(e){} }
+  if(document.readyState !== "loading") go(); else document.addEventListener("DOMContentLoaded", go);
+})();
+
+/* ═══════════════════════════════════════════
    CONTENT PANEL (below phone + menu)
 ═══════════════════════════════════════════ */
 /* ══ SHARE SHEET ══ */
@@ -1235,7 +1272,7 @@ function render(){
   /* Authenticated layout:
      stage → menu → content panel
      membersContainer lives OUTSIDE #app so it can sit between menu and footer */
-  app.innerHTML = renderStage() + renderMenu()
+  app.innerHTML = renderStage() + renderMenu() + coinBarHTML()
     + "<div class='content'>" + contentPanel() + "</div>";
 
   afterRender();
@@ -3558,7 +3595,7 @@ window.buyCoinsCustom = async function(){
 };
 
 window.buyCoins = async function(qty){
-  if(!currentUser){ showToast("Login required","warn"); return; }
+  if(!currentUser || isGuest()){ if(window.promptGuestUpgrade) promptGuestUpgrade("Coins"); else showToast("Sign up free to buy coins","warn"); return; }
   if(!qty){ showToast("Enter a quantity","warn"); return; }
   try {
     var tok = await currentUser.getIdToken(true);
@@ -4489,6 +4526,13 @@ window.addEventListener("pagehide", function(){
   var cleanUrl = window.location.pathname;
   window.history.replaceState({}, document.title, cleanUrl);
 
+  var coinSid = params.get("session_id") || "";
+  if(params.get("coins_success") === "1" && /^cs_[A-Za-z0-9_]+$/.test(coinSid)){
+    (function confirmCoins(tries){
+      if(!firebase.auth().currentUser){ if(tries < 20) setTimeout(function(){ confirmCoins(tries + 1); }, 500); return; }
+      try{ firebase.functions().httpsCallable("confirmCoinCheckout")({ sid: coinSid }).catch(function(){}); }catch(e){}
+    })(0);
+  }
   if(params.get("coins_success") === "1"){
     /* Coins are credited server-side via webhook — Firebase listener will
        update window.me.coins automatically. Switch to dashboard to show balance. */

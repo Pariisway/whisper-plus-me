@@ -8,7 +8,7 @@ process.env.FIREBASE_CONFIG = JSON.stringify({ projectId: "demo-test", databaseU
 // The same in-memory Firebase the Dates tests use (its transactions behave like the real SDK's: first try sees null).
 const fake = require("../../functions-nights/test/fake-admin");
 const deleted = [];
-fake.auth = () => ({ verifyIdToken: async t => ({ uid: t, firebase: { sign_in_provider: "password" } }), deleteUser: async uid => { deleted.push(uid); } });
+fake.auth = () => ({ verifyIdToken: async t => ({ uid: t, firebase: { sign_in_provider: "password" } }), deleteUser: async uid => { deleted.push(uid); }, getUser: async uid => { if (!rtdb.users || !rtdb.users[uid]) throw new Error("no user"); return { uid }; } });
 fake.storage = fake.storage || (() => ({ bucket: () => ({ file: () => ({ delete: async () => {} }) }) }));
 const adminPath = require.resolve("firebase-admin", { paths: [path.join(__dirname, "..")] });
 require.cache[adminPath] = { id: adminPath, filename: adminPath, loaded: true, exports: fake };
@@ -86,6 +86,11 @@ const user = (uid, o) => { rtdb.users = rtdb.users || {}; rtdb.users[uid] = Obje
     assert.strictEqual(rtdb.users.buyer.coins, 7);
     await run("stripeWebhook", null, { type: "checkout.session.completed", data: { object: { id: "cs_2", payment_status: "unpaid", metadata: { uid: "buyer", qty: "5" } } } });
     assert.strictEqual(rtdb.users.buyer.coins, 7);
+  });
+  await test("Coin purchase: a buyer who hasn't set a name yet still gets their coins", async () => {
+    user("noname", { coins: 0 }); delete rtdb.users.noname.name;
+    await run("stripeWebhook", null, { type: "checkout.session.completed", data: { object: { id: "cs_nn", payment_status: "paid", amount_total: 1500, metadata: { uid: "noname", qty: "5", product: "coins" } } } });
+    assert.strictEqual(rtdb.users.noname.coins, 5);
   });
   await test("Coin purchase: M&G, Connect Me and deposit checkouts never give coins", async () => {
     user("fan", { coins: 0 });

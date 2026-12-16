@@ -437,6 +437,19 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 <div class="page" id="p-money">
   <h1 class="page-title">💰 Money</h1>
   <p class="page-sub">What came in, what you kept, and who's owed.</p>
+  <section class="card" id="sec-coinbar">
+    <h2>🪙 Coin bar <span class="right"><button class="switch" id="cb-on" role="switch" onclick="cbToggle()"></button></span></h2>
+    <p class="help">The strip under the app's menu: the member's coin balance and one-tap coin packs (1 coin = $3). <b>Start packs at 5 or more.</b> Each card purchase costs about 30¢ + 2.9%, so a 1-coin buy leaves the site about 61¢ of its $1, and a 10-coin buy leaves about $9.
+    </p>
+    <div class="row" style="flex-wrap:wrap;align-items:flex-end">
+      <label class="field" style="width:110px"><span>Pack 1</span><input class="in" id="cb-p0" type="number" min="1" max="500"></label>
+      <label class="field" style="width:110px"><span>Pack 2 <em>(highlighted)</em></span><input class="in" id="cb-p1" type="number" min="1" max="500"></label>
+      <label class="field" style="width:110px"><span>Pack 3</span><input class="in" id="cb-p2" type="number" min="1" max="500"></label>
+      <label class="field grow"><span>Word for coins</span><input class="in" id="cb-label" maxlength="20" placeholder="Coins"></label>
+      <button class="btn main" onclick="cbSave()" style="margin-bottom:12px">💾 Save</button>
+    </div>
+    <p class="help" id="cb-status" style="margin:0"></p>
+  </section>
   <section class="card" id="sec-sales">
     <h2>📈 Sales <span class="right"><div class="seg" id="sl-range"><button data-v="w" class="on" onclick="slRange('w')">8 weeks</button><button data-v="m" onclick="slRange('m')">6 months</button></div></span></h2>
     <div class="stats" id="sl-kpis"><div class="stat"><b>–</b><span>Loading…</span></div></div>
@@ -1150,7 +1163,7 @@ function start() {
 
 /* ───────── navigation ───────── */
 const LOADERS = {
-  money: () => { loadSales(); loadDisputes(); loadMoney(); loadCoinPurchases(); loadCallLedger(); loadRoomLedger(); loadStripeAccounts(); loadAutoPay(); },
+  money: () => { cbLoad(); loadSales(); loadDisputes(); loadMoney(); loadCoinPurchases(); loadCallLedger(); loadRoomLedger(); loadStripeAccounts(); loadAutoPay(); },
   landing: () => { ldLoad(false); hiwLoad(); ctLoad(); pzLoad(); lkLoad(); },
   share: () => shLoad(),
   announce: () => { loadBanners(); emLoad(); },
@@ -1881,6 +1894,23 @@ async function lfMove(id, dir) {
   upd[id + "/order"] = i + dir + 1; upd[k2[0] + "/order"] = i + 1;
   await safely(() => db.ref("liveFiller/list").update(upd));
 }
+
+/* ───────── 🪙 Coin bar (landing/coinBar → app.js coinBarHTML) ───────── */
+const CB = { on: true, packs: [5, 10, 25], label: "" };
+async function cbLoad() {
+  const v = (await db.ref("landing/coinBar").once("value")).val() || {};
+  CB.on = v.on !== false; CB.packs = Array.isArray(v.packs) && v.packs.length ? v.packs : [5, 10, 25]; CB.label = v.label || "";
+  $("cb-on").classList.toggle("on", CB.on); $("cb-on").setAttribute("aria-checked", CB.on);
+  [0, 1, 2].forEach(i => { $("cb-p" + i).value = CB.packs[i] || ""; });
+  $("cb-label").value = CB.label;
+  $("cb-status").textContent = CB.on ? "On: members see it under the menu." : "Off: members don't see the coin bar.";
+}
+async function cbSave() {
+  const packs = [0, 1, 2].map(i => Math.round(Number($("cb-p" + i).value))).filter(n => n >= 1 && n <= 500);
+  if (!packs.length) { toast("Add at least one pack", true); return; }
+  if (await safely(() => db.ref("landing/coinBar").set({ on: CB.on, packs, label: $("cb-label").value.trim().slice(0, 20) }), "Coin bar saved")) cbLoad();
+}
+async function cbToggle() { CB.on = !CB.on; if (await safely(() => db.ref("landing/coinBar/on").set(CB.on), CB.on ? "Coin bar on" : "Coin bar off")) cbLoad(); }
 /* ───────── 📧 Email members (functions-nights/blast.js) ───────── */
 async function emCall(d) { const r = await firebase.functions().httpsCallable("adminEmail")(d); return r.data || {}; }
 async function emLoad() {

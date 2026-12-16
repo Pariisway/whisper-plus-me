@@ -845,6 +845,38 @@ exports.confirmCheckout = onCall(withStripe, async req => {
   return { done: true, kind: sess.metadata.kind };
 });
 
+/** 🪙 Back from buying coins: check the payment with Stripe directly and add the coins now,
+    in case the coin webhook (functions/ stripeWebhook) is slow or misconfigured.
+    Both use the same claim (coinPurchases/sessions/{id}), so coins are only ever added once. */
+async function creditCoinSession(sess) {
+  const uid = sess.metadata?.uid || "", qty = Math.max(0, Math.min(500, parseInt(sess.metadata?.qty || "0", 10) || 0));
+  if (sess.metadata?.product !== "coins" || !uid || !qty) return { credited: false, reason: "not coins" };
+  if (sess.payment_status !== "paid") return { credited: false, reason: "not paid yet" };
+  const ref = rtdb.ref(`coinPurchases/sessions/${sess.id}`);
+  const claim = await ref.transaction(v => (v === null ? { uid, qty, processing: true, ts: Date.now(), via: "return" } : undefined));
+  if (!claim.committed) return { credited: false, reason: "already added" };
+  try {
+    await rtdb.ref(`users/${uid}/coins`).transaction(v => (Number(v) || 0) + qty);
+    const paid = Math.round(Number(sess.amount_total || qty * 300)) / 100;
+    await ref.set({ uid, qty, amountUsd: paid, sessionId: sess.id, ts: Date.now(), via: "return" });
+    await rtdb.ref(`coinPurchases/byUser/${uid}/${Date.now()}`).set({ qty, amountUsd: paid, sessionId: sess.id, ts: Date.now() });
+    await rtdb.ref("stripeGrossRevenue").transaction(v => Math.round(((Number(v) || 0) + paid) * 100) / 100);
+    return { credited: true, qty };
+  } catch (e) {
+    await ref.remove().catch(() => {});   // let the webhook or a retry try again
+    throw e;
+  }
+}
+exports.confirmCoinCheckout = onCall(withStripe, async req => {
+  const uid = requireUser(req);
+  const sid = str(req.data?.sid, 200);
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sid)) fail("invalid-argument", "That checkout link isn't valid.");
+  const sess = await stripe().checkout.sessions.retrieve(sid);
+  if (!sess || sess.metadata?.product !== "coins" || sess.metadata?.uid !== uid) fail("permission-denied", "That isn't your checkout.");
+  if (sess.status !== "complete") return { credited: false, reason: "not finished" };
+  return creditCoinSession(sess);
+});
+
 async function handleStripeEvent(event) {
   const o = event.data.object;
   if (event.type === "charge.dispute.created") return onDispute(o);
@@ -3855,7 +3887,8 @@ async function payoutUser(uid, { manual = false, amount = 0 } = {}) {
   if (!manual) {
     if (!u.stripeAccountId) fail("failed-precondition", `${u.name || "They"} hasn't set up payouts yet (Profile → Wallet → Set up payouts).`);
     const acct = await stripe().accounts.retrieve(u.stripeAccountId);
-    if (!acct.payouts_enabled) fail("failed-precondition", `${u.name || "Their"} Stripe setup isn't finished yet.`);
+    if (!acct.payouts_enabled || (acct.capabilities && acct.capabilities.transfers && acct.capabilities.transfers !== "active"))
+      fail("failed-precondition", `${u.name || "Their"} Stripe setup isn't finished yet (Stripe still needs info from them).`);
   }
   // Take it out of earnings first, so a double click can never pay twice.
   let took = 0;
@@ -4216,5 +4249,5 @@ exports.partnerAttach = onValueCreated({ ref: "/userSrc/{uid}", region: "us-cent
 });
 
 if (process.env.DATES_TEST) {
-  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, blast: () => blast, live: () => live, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
+  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, creditCoinSession, blast: () => blast, live: () => live, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
 }

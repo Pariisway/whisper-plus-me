@@ -1746,3 +1746,17 @@ html, body { overflow-x: clip; }
 .lv-pill.vid { border-radius: 22px; }
 .lv-head-acts { display: flex; align-items: center; gap: 10px; }
 .lv-share { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+
+/* 🪙 Coin bar under the menu */
+.coin-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; max-width: 560px; margin: 10px auto 0; padding: 8px 8px 8px 14px; border-radius: 999px; background: linear-gradient(90deg, rgba(247,185,85,.10), rgba(123,47,247,.10)); border: 1px solid rgba(247,185,85,.28); }
+.cb-have { color: #f4f1ff; font-size: 13.5px; white-space: nowrap; }
+.cb-have b { color: #ffd27a; font-size: 15px; }
+.cb-packs { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.cb-packs::-webkit-scrollbar { display: none; }
+.cb-pack { flex: none; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 600 12.5px/1 inherit; padding: 8px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; min-height: 34px; }
+.cb-pack b { font-weight: 900; color: #ffd27a; }
+.cb-pack.main { background: linear-gradient(135deg, #f7b955, #ff8f4a); border: 0; color: #1a1206; }
+.cb-pack.main b { color: #1a1206; }
+.cb-pack.more { color: #b9b2d6; }
+.cb-pack:disabled { opacity: .6; }
+@media (max-width: 420px) { .coin-bar { border-radius: 18px; margin: 10px 12px 0; } .cb-have { width: 100%; text-align: center; } .cb-packs { width: 100%; justify-content: center; } }

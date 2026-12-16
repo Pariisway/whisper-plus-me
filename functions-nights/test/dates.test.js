@@ -1594,6 +1594,18 @@ async function test(name, fn) {
     h = await L.watchPage("/watch/nobody-here-123");
     assert.ok(h.includes('og:title" content="Live tonight"'), "unknown id falls back to the Live page preview");
   });
+  await test("🪙 Coins: coming back from checkout adds them once, even if the webhook already did (or never does)", async () => {
+    const fa = require("firebase-admin");
+    await fa.database().ref("users/buyer1").set({ coins: 2 });
+    const sess = { id: "cs_test_A1", payment_status: "paid", amount_total: 3000, metadata: { product: "coins", uid: "buyer1", qty: "10" } };
+    assert.deepStrictEqual(await T.creditCoinSession(sess), { credited: true, qty: 10 });
+    assert.strictEqual((await fa.database().ref("users/buyer1/coins").once("value")).val(), 12);
+    assert.strictEqual((await T.creditCoinSession(sess)).credited, false, "a second try adds nothing");
+    assert.strictEqual((await fa.database().ref("users/buyer1/coins").once("value")).val(), 12);
+    assert.strictEqual((await T.creditCoinSession({ ...sess, id: "cs_test_A2", payment_status: "unpaid" })).credited, false, "unpaid adds nothing");
+    assert.strictEqual((await T.creditCoinSession({ ...sess, id: "cs_test_A3", metadata: { app: "dates", uid: "buyer1", qty: "4" } })).credited, false, "M&G checkouts never turn into coins");
+    assert.strictEqual((await fa.database().ref("coinPurchases/sessions/cs_test_A1/amountUsd").once("value")).val(), 30);
+  });
   await test("Landing counter and chat cleanup keep the site fast", async () => {
     const rt = require("firebase-admin").__rtdb;
     rt.presence = { a: { room: "general" }, b: { room: "general" }, c: { room: "x" } };
