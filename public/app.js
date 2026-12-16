@@ -3912,7 +3912,7 @@ function liveVideoPill(id, v){
 function livePhoneHTML(){
   var cfg = window.__liveCfg || {}, list = liveList(), soon = liveSoonList(), vids = window.__liveVideos || [];
   return "<div class='lv-head'><b><i class='lv-dot'></i>" + sanitize(cfg.heading || "Live now") + "</b>"
-    + "<a href='/watch/' onclick='event.stopPropagation()'>See all</a></div>"
+    + "<span class='lv-head-acts'><button class='lv-share' onclick='event.stopPropagation();shareLivePage()'>🔗 Share</button><a href='/watch/' onclick='event.stopPropagation()'>See all</a></span></div>"
     + "<div class='lv-scroll'>"
     + "<div class='lv-sub first'>🔴 " + sanitize(cfg.labelLive || "Live") + "</div>"
     + (list.length ? list.map(function(e){ return livePill(e[0], e[1]); }).join("")
@@ -3929,6 +3929,13 @@ function livePanelHTML(){
     + "<p class='wl-sub'>" + sanitize(cfg.sub || "Creators streaming right now. Tap one to watch, chat and get in line for a call.") + "</p>"
     + "<a class='lv-theater-btn' href='/watch/'>📺 Open the theater</a></div>";
 }
+/* 🔗 Share the Live page (words: Admin → Live now → Sharing). */
+window.shareLivePage = function(){
+  var url = location.origin + "/watch", text = (window.__liveCfg || {}).listShare || "🔴 Watch creators live on Whisper+Me. Chat with them and get in line to talk 1-on-1 👇";
+  if(navigator.share) navigator.share({ title:"Whisper+Me", text:text, url:url }).catch(function(){});
+  else if(navigator.clipboard) navigator.clipboard.writeText(text + " " + url).then(function(){ showToast("Link copied. Paste it anywhere.", "success"); });
+  else prompt("Copy this link", url);
+};
 function refreshLiveScreen(){
   var ph = document.getElementById("lvPhone"); if(ph) ph.innerHTML = livePhoneHTML();
   var pn = document.getElementById("lvPanel"); if(pn) pn.innerHTML = livePanelHTML();

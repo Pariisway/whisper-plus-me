@@ -99,7 +99,7 @@ module.exports = function ({ rtdb, logger, APP_URL, sendToDevices }) {
     const parts = String(pathname || "").split("/").filter(Boolean);   // ["watch", id] or ["watch","v",id]
     const st = Object.assign({}, DEF, (await rtdb.ref("liveSettings").once("value").catch(() => null))?.val() || {});
     for (const k of Object.keys(DEF)) if (!st[k]) st[k] = DEF[k];
-    let title = st.listTitle, desc = st.listDesc, image = `${APP_URL}/og-image.jpg?v=6`, url = `${APP_URL}/watch/`, pageTitle = (st.heading || "Live now") + " | Whisper+Me";
+    let title = st.listTitle, desc = st.listDesc, image = /^https:\/\//.test(st.listImage || "") ? st.listImage : `${APP_URL}/og-image.jpg?v=6`, url = `${APP_URL}/watch/`, pageTitle = (st.heading || "Live now") + " | Whisper+Me";
     try {
       if (parts[1] === "v" && /^[\w-]{1,64}$/.test(parts[2] || "")) {
         const v = (await rtdb.ref(`liveFiller/list/${parts[2]}`).once("value")).val();

@@ -1586,6 +1586,8 @@ async function test(name, fn) {
     assert.ok(h.includes("Tiara Marie on Whisper+Me"), "not live anymore");
     h = await L.watchPage("/watch");
     assert.ok(h.includes('og:title" content="Live tonight"'));
+    await fa.database().ref("liveSettings/listImage").set("https://example.com/live-card.jpg");
+    assert.ok((await L.watchPage("/watch")).includes('og:image" content="https://example.com/live-card.jpg"'), "admin's uploaded picture");
     await fa.database().ref("liveFiller/list/vid1").set({ url: "https://youtu.be/abcdefghijk", title: "Highlights" });
     h = await L.watchPage("/watch/v/vid1");
     assert.ok(h.includes("📺 Highlights") && h.includes("i.ytimg.com/vi/abcdefghijk"));

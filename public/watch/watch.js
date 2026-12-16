@@ -181,12 +181,14 @@
   /* ═════════ /watch — every live as a profile card ═════════ */
   function renderList() {
     document.title = (cfg.heading || "Live now") + " | Whisper+Me";
-    $("w-share").hidden = true;
+    $("w-share").hidden = false;
     $("w-main").innerHTML =
-      "<section class='w-hero'><h1><i class='w-dot'></i> " + esc(cfg.heading || "Live now") + "</h1><p>" + esc(cfg.sub || "Creators streaming right now. Tap one to watch, chat and get in line for a call.") + "</p></section>" +
+      "<section class='w-hero'><h1><i class='w-dot'></i> " + esc(cfg.heading || "Live now") + "</h1><p>" + esc(cfg.sub || "Creators streaming right now. Tap one to watch, chat and get in line for a call.") + "</p>" +
+      "<button class='w-pill w-mt' id='w-share-live'>🔗 Share the Live page</button></section>" +
       "<h2 class='w-cat'><i class='w-dot'></i> " + esc(cfg.labelLive || "Live") + "</h2><div class='w-grid' id='w-grid'></div>" +
       "<div id='w-soon'></div><div id='w-vids'></div><div id='w-golive'></div>";
     paintList();
+    $("w-share-live").onclick = share;
     canGoLive(paintGoLive);
   }
   function paintList() {
@@ -532,6 +534,7 @@
   }
 
   function share() {
+    if (!creator && !$("w-vtheater")) return shareUrl(location.origin + "/watch", cfg.listShare || "🔴 Watch creators live on Whisper+Me. Chat with them and get in line to talk 1-on-1 👇");
     var url = location.origin + "/watch" + (creator ? "/" + encodeURIComponent(creator) : "");
     var name = live ? live.name : "";
     var text = live ? String(cfg.shareText || "🔴 {name} is live. Watch and talk with them on Whisper+Me").replace(/\{name\}/gi, name) : "🔴 Live on Whisper+Me";

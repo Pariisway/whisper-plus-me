@@ -1744,3 +1744,5 @@ html, body { overflow-x: clip; }
 .lv-av.vid b { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border-radius: 14px; background: linear-gradient(135deg, var(--n1), var(--n3)); font-size: 22px; }
 .lv-av.vid i { left: auto; right: -4px; bottom: -4px; transform: none; background: #fff; color: #07060d; font-size: 9px; padding: 2px 5px; border-radius: 999px; }
 .lv-pill.vid { border-radius: 22px; }
+.lv-head-acts { display: flex; align-items: center; gap: 10px; }
+.lv-share { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; }

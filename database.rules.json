@@ -456,6 +456,12 @@
       },
       "listDesc": {
         ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "listShare": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "listImage": {
+        ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 600"
       }
     },
     "liveApproved": {
