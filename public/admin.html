@@ -388,9 +388,24 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
       <label class="field grow"><span>Section 2 name</span><input class="in" id="lv-labelSoon" maxlength="40" placeholder="Up & coming"></label>
       <label class="field grow"><span>Section 3 name</span><input class="in" id="lv-labelWait" maxlength="40" placeholder="Watch while you wait"></label>
     </div>
+    <h3 style="margin:18px 0 6px;font-size:15px">🔗 Sharing <em class="help" style="margin:0;font-weight:500">· {name} becomes the creator's name</em></h3>
+    <label class="field"><span>Message when someone taps 🔗 Share</span><input class="in" id="lv-shareText" maxlength="200" placeholder="🔴 {name} is live. Watch and talk with them on Whisper+Me"></label>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="field grow"><span>Link preview title (while live)</span><input class="in" id="lv-previewTitle" maxlength="100" placeholder="🔴 {name} is live now"></label>
+      <label class="field grow"><span>Link preview line (while live)</span><input class="in" id="lv-previewDesc" maxlength="200" placeholder="Watch, chat, and get in line to talk with them 1-on-1 on Whisper+Me."></label>
+    </div>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="field grow"><span>Preview title (going live soon)</span><input class="in" id="lv-soonTitle" maxlength="100" placeholder="⏰ {name} goes live soon"></label>
+      <label class="field grow"><span>Preview title (not live)</span><input class="in" id="lv-offTitle" maxlength="100" placeholder="{name} on Whisper+Me"></label>
+    </div>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="field grow"><span>Preview title for the Live page link</span><input class="in" id="lv-listTitle" maxlength="100" placeholder="🔴 Live on Whisper+Me"></label>
+      <label class="field grow"><span>Preview line for the Live page link</span><input class="in" id="lv-listDesc" maxlength="200" placeholder="Watch your favorite creators live, chat with them, and get in line for a 1-on-1 call."></label>
+    </div>
+    <p class="help" style="margin:0">Link previews show the creator's profile picture card. Apps like iMessage and Facebook remember a preview for a while, so changes can take a bit to show on links shared before.</p>
     <h3 style="margin:18px 0 6px;font-size:15px">Buttons under the big screen</h3>
     <div class="row" id="lv-pills" style="flex-wrap:wrap;gap:8px"></div>
-    <div class="row" style="margin-top:14px"><button class="btn main" onclick="lvSaveWords()">💾 Save words</button><span class="help" id="lv-status" style="margin:0"></span></div>
+    <div class="row" style="margin-top:14px"><button class="btn main" onclick="lvSaveWords()">💾 Save words &amp; sharing</button><span class="help" id="lv-status" style="margin:0"></span></div>
   </section>
   <section class="card">
     <h2>🎙️ Live mics</h2>
@@ -1767,7 +1782,7 @@ function lvPaint() {
   pinSel.innerHTML = `<option value="">Nobody</option>` + people.map(u => `<option value="${h(u)}">${h(nm(u))}</option>`).join("");
   pinSel.value = st.pin || "";
   for (const [k, id] of [["alert", "lv-alert"], ["appTab", "lv-apptab"]]) { const on = st[k] !== false; $(id).classList.toggle("on", on); $(id).setAttribute("aria-checked", on); }
-  if (!LV.wordsLoaded) { for (const k of ["heading", "sub", "empty", "labelLive", "labelSoon", "labelWait"]) $("lv-" + k).value = st[k] || ""; LV.wordsLoaded = true; }
+  if (!LV.wordsLoaded) { for (const k of ["heading", "sub", "empty", "labelLive", "labelSoon", "labelWait", "shareText", "previewTitle", "previewDesc", "soonTitle", "offTitle", "listTitle", "listDesc"]) $("lv-" + k).value = st[k] || ""; LV.wordsLoaded = true; }
   $("lv-pills").innerHTML = LV_PILLS.map(([k, label]) => { const on = (st.pills || {})[k] !== false; return `<button class="btn sm ${on ? "teal" : ""}" onclick="lvPill('${k}')">${on ? "✓ " : "✕ "}${h(label)}</button>`; }).join("");
   const ok = Object.keys(LV.approved);
   $("lv-approved").innerHTML = st.who === "members" ? "Any member with a confirmed email can go live. You can still end anyone's live, and ban them in 👥 People."
@@ -1776,14 +1791,15 @@ function lvPaint() {
 function lvWrite(patch, msg) {
   const st = Object.assign({}, LV.settings, patch, { updatedAt: Date.now() });
   const clean = { who: st.who === "members" ? "members" : "approved", alert: st.alert !== false, appTab: st.appTab !== false, updatedAt: st.updatedAt, pills: {} };
-  for (const k of ["heading", "sub", "empty", "pin", "labelLive", "labelSoon", "labelWait"]) if (st[k]) clean[k] = String(st[k]).slice(0, k === "heading" ? 60 : k === "pin" ? 128 : /^label/.test(k) ? 40 : 160);
+  const LIM = { heading: 60, pin: 128, labelLive: 40, labelSoon: 40, labelWait: 40, sub: 160, empty: 160, shareText: 200, previewTitle: 100, previewDesc: 200, soonTitle: 100, offTitle: 100, listTitle: 100, listDesc: 200 };
+  for (const k of Object.keys(LIM)) if (st[k]) clean[k] = String(st[k]).slice(0, LIM[k]);
   for (const [k] of LV_PILLS) clean.pills[k] = (st.pills || {})[k] !== false;
   return safely(() => db.ref("liveSettings").set(clean), msg || "Saved");
 }
 function lvSet(k, v) { lvWrite({ [k]: v }); }
 function lvToggle(k) { lvWrite({ [k]: LV.settings[k] === false }, (LV.settings[k] === false ? "Turned on" : "Turned off")); }
 function lvPill(k) { const p = Object.assign({}, LV.settings.pills || {}); p[k] = p[k] === false; lvWrite({ pills: p }, p[k] ? "Button shown" : "Button hidden"); }
-async function lvSaveWords() { const w = {}; for (const k of ["heading", "sub", "empty", "labelLive", "labelSoon", "labelWait"]) w[k] = $("lv-" + k).value.trim(); const ok = await lvWrite(w, "Live page words saved"); if (ok) $("lv-status").textContent = "✅ Saved. Visitors see it on their next visit."; }
+async function lvSaveWords() { const w = {}; for (const k of ["heading", "sub", "empty", "labelLive", "labelSoon", "labelWait", "shareText", "previewTitle", "previewDesc", "soonTitle", "offTitle", "listTitle", "listDesc"]) w[k] = $("lv-" + k).value.trim(); const ok = await lvWrite(w, "Live page words saved"); if (ok) $("lv-status").textContent = "✅ Saved. Visitors see it on their next visit."; }
 async function lvEnd(uid) {
   if (!await dialog({ title: "End " + nm(uid) + "'s live?", body: "Their Live page closes for everyone and their line is cleared. Their stream on the other app keeps going.", ok: "End it", danger: true })) return;
   await safely(() => Promise.all([db.ref("lives/" + uid).remove(), db.ref("liveQueue/" + uid).remove()]), "Live ended");

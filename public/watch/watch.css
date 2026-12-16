@@ -208,3 +208,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .w-livebar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 14px; border-radius: 999px; background: rgba(255,59,92,.12); border: 1px solid rgba(255,59,92,.4); font-weight: 700; font-size: 14px; }
 .w-vtheater .w-stage:not(.tall) { max-width: min(100%, calc(66vh * 16 / 9)); margin: 0 auto; }
 @media (max-width: 559px) { .w-card-ph, .w-card.vid .w-card-ph { aspect-ratio: 4 / 5; } }
+.w-switch { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); cursor: pointer; }
+.w-switch input { width: 22px; height: 22px; accent-color: var(--n2); flex: none; margin-top: 2px; }
+.w-switch span { display: grid; gap: 2px; } .w-switch small { color: var(--mut); font-size: 12.5px; }

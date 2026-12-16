@@ -435,6 +435,27 @@
       },
       "labelWait": {
         ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "shareText": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "previewTitle": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      },
+      "previewDesc": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "soonTitle": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      },
+      "offTitle": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      },
+      "listTitle": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      },
+      "listDesc": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
       }
     },
     "liveApproved": {
@@ -475,6 +496,9 @@
         },
         "$other": {
           ".validate": false
+        },
+        "callsLive": {
+          ".validate": "newData.isBoolean()"
         }
       }
     },

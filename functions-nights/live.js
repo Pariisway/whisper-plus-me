@@ -79,5 +79,86 @@ module.exports = function ({ rtdb, logger, APP_URL, sendToDevices }) {
     return Object.keys(upd).length;
   }
 
-  return { onLiveStart, onFanReady, sweep };
+  /* ── Link previews for /watch links (texts, Facebook, X, iMessage…) ──
+     Every /watch address goes through here so a shared link shows the creator:
+       /watch                 the Live page          → words from admin (list title / line)
+       /watch/<creator id>    one creator             → "🔴 Tiara Marie is live now", their profile card picture
+       /watch/v/<video id>    a "while you wait" video → its title and thumbnail
+     The page itself is the same Live page; only the preview tags change. */
+  const E = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const fill = (t, name) => String(t || "").replace(/\{name\}/gi, name || "Someone");
+  const DEF = {
+    previewTitle: "🔴 {name} is live now",
+    previewDesc: "Watch, chat, and get in line to talk with them 1-on-1 on Whisper+Me.",
+    soonTitle: "⏰ {name} goes live soon",
+    offTitle: "{name} on Whisper+Me",
+    listTitle: "🔴 Live on Whisper+Me",
+    listDesc: "Watch your favorite creators live, chat with them, and get in line for a 1-on-1 call."
+  };
+  async function watchPage(pathname) {
+    const parts = String(pathname || "").split("/").filter(Boolean);   // ["watch", id] or ["watch","v",id]
+    const st = Object.assign({}, DEF, (await rtdb.ref("liveSettings").once("value").catch(() => null))?.val() || {});
+    for (const k of Object.keys(DEF)) if (!st[k]) st[k] = DEF[k];
+    let title = st.listTitle, desc = st.listDesc, image = `${APP_URL}/og-image.jpg?v=6`, url = `${APP_URL}/watch/`, pageTitle = (st.heading || "Live now") + " | Whisper+Me";
+    try {
+      if (parts[1] === "v" && /^[\w-]{1,64}$/.test(parts[2] || "")) {
+        const v = (await rtdb.ref(`liveFiller/list/${parts[2]}`).once("value")).val();
+        if (v && v.url) {
+          const m = String(v.url).match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{6,20})/);
+          title = "📺 " + (v.title || "Watch on Whisper+Me"); desc = st.listDesc;
+          if (m) image = `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`;
+          url = `${APP_URL}/watch/v/${parts[2]}`; pageTitle = (v.title || "Video") + " | Whisper+Me";
+        }
+      } else if (/^[\w-]{6,128}$/.test(parts[1] || "")) {
+        const uid = parts[1];
+        const [l, sch, u] = await Promise.all([`lives/${uid}`, `liveSchedule/${uid}`, `users/${uid}`].map(p => rtdb.ref(p).once("value").then(s => s.val())));
+        const name = String((l && l.name) || (u && u.name) || "").slice(0, 60);
+        if (name && !(u && u.banned)) {
+          url = `${APP_URL}/watch/${uid}`;
+          image = `${APP_URL}/s/u/${encodeURIComponent(uid)}/card.png`;
+          if (l && l.url) { title = fill(st.previewTitle, name); desc = l.title ? `${l.title} · ${fill(st.previewDesc, name)}` : fill(st.previewDesc, name); pageTitle = `🔴 ${name} is live | Whisper+Me`; }
+          else if (sch && sch.at) { title = fill(st.soonTitle, name); desc = (sch.title ? sch.title + " · " : "") + "Tap 🔔 Remind me so you don't miss it."; pageTitle = `${name} | Whisper+Me`; }
+          else { title = fill(st.offTitle, name); desc = "Not live right now. Call them, or get an alert next time they go live."; pageTitle = `${name} | Whisper+Me`; }
+        }
+      }
+    } catch (e) { logger.warn("watchPage", e.message); }
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${E(pageTitle)}</title>
+<meta name="description" content="${E(desc)}">
+<link rel="canonical" href="${E(url)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Whisper+Me">
+<meta property="og:url" content="${E(url)}">
+<meta property="og:title" content="${E(title)}">
+<meta property="og:description" content="${E(desc)}">
+<meta property="og:image" content="${E(image)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${E(title)}">
+<meta name="twitter:description" content="${E(desc)}">
+<meta name="twitter:image" content="${E(image)}">
+<meta name="theme-color" content="#07060d">
+<link rel="icon" href="/favicon-32.png">
+<link rel="stylesheet" href="/watch/watch.css">
+</head>
+<body>
+<header class="w-top">
+  <a class="w-brand" href="/">← Whisper+Me</a>
+  <button class="w-share" id="w-share" hidden>Share</button>
+</header>
+<main id="w-main" class="w-main"><div class="w-loading"><div class="w-spin"></div></div></main>
+<div class="w-toast" id="w-toast" role="status" aria-live="polite"></div>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js" defer></script>
+<script src="/firebase.js" defer></script>
+<script src="/watch/watch.js" defer></script>
+</body>
+</html>`;
+  }
+
+  return { onLiveStart, onFanReady, sweep, watchPage, DEF };
 };

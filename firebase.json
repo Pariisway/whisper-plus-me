@@ -241,11 +241,11 @@
       },
       {
         "source": "/watch",
-        "destination": "/watch/index.html"
+        "function": "watchOG"
       },
       {
         "source": "/watch/**",
-        "destination": "/watch/index.html"
+        "function": "watchOG"
       },
       {
         "source": "**",

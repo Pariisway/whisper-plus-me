@@ -3905,7 +3905,7 @@ function liveVideoThumb(url){
 function liveVideoIcon(url){ return /tiktok\.com/.test(url) ? "🎵" : /instagram\.com/.test(url) ? "📸" : /youtu/.test(url) ? "▶️" : "🎞️"; }
 function liveVideoPill(id, v){
   var th = liveVideoThumb(v.url);
-  return "<a class='lv-pill vid' href='/watch/?v=" + encodeURIComponent(id) + "' onclick='event.stopPropagation()'>"
+  return "<a class='lv-pill vid' href='/watch/v/" + encodeURIComponent(id) + "' onclick='event.stopPropagation()'>"
     + "<span class='lv-av vid'>" + (th ? "<img src='" + sanitize(th) + "' alt=''>" : "<b>" + liveVideoIcon(v.url) + "</b>") + "<i>▶</i></span>"
     + "<span class='lv-tx'><b>" + sanitize(v.title || "Video") + "</b><span>Tap to watch</span></span></a>";
 }

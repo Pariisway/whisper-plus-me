@@ -4117,6 +4117,12 @@ exports.chatPrune = onSchedule({ schedule: "every 30 minutes", memory: "512MiB" 
 /* 🔴 LIVE LOUNGE (live.js + public/watch): alerts when a creator goes live, and when a fan is up. */
 const live = require("./live")({ rtdb, logger, APP_URL, sendToDevices });
 exports.liveStart = onValueCreated({ ref: "/lives/{uid}", region: "us-central1", memory: "256MiB", timeoutSeconds: 300 }, event => live.onLiveStart(event.params.uid, event.data.val()));
+exports.watchOG = onRequest({ cors: false, memory: "256MiB", maxInstances: 5 }, async (req, res) => {
+  /* Short cache: a link shared while someone is live should say so, and stop saying so soon after. */
+  res.set("Cache-Control", "public, max-age=30, s-maxage=60");
+  try { res.status(200).send(await live.watchPage(req.path)); }
+  catch (e) { logger.error("watchOG", e.message); res.redirect(302, `${APP_URL}/watch.html`); }
+});
 exports.liveFanReady = onValueWritten({ ref: "/liveQueue/{c}/{f}", region: "us-central1", memory: "256MiB" }, event => live.onFanReady(event.params.c, event.params.f, event.data.before.val(), event.data.after.val()));
 
 // Test hooks (only when running the local test script; never part of a deploy).

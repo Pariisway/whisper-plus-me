@@ -12,6 +12,13 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
+## 🔗 Live sharing + safer calls during a live (Dec 15, latest)
+
+- **Each live link has its own preview.** whisperplusme.com/watch/<creator> now shows the creator's profile card picture and "🔴 Tiara Marie is live now" (with their title) in texts, Facebook, X and iMessage. Before the live it says "⏰ … goes live soon", and when they're not live it says "… on Whisper+Me". The Live page link and each video link (/watch/v/<id>, with the YouTube thumbnail) get their own previews too. The `watchOG` server function serves every /watch address; /watch.html is the fallback if it ever fails.
+- **Share wording is editable** in Admin → 📡 Live now → ⚙️ Live settings → 🔗 Sharing: the Share message, and the preview titles and lines for live, going live soon, not live, and the Live page. Use {name} for the creator's name.
+- **🔗 Share on "while you wait" videos.**
+- **📞 Calls no longer ring a creator mid-live by surprise.** During a live, the main button is **🙋 Get in line to call · N coins**. When the creator taps Ready, that fan gets the **Call now** button and an alert. Creators can flip **📞 Take calls during my live** on their page to show Call now to everyone. Fans only pay if the creator answers.
+
 ## 🗂️ Live categories, no more sign-in flash, menu order (Dec 15, latest)
 
 - **No more sign-in screen on refresh.** The page was drawn before Firebase finished remembering who you are, so the sign-in page flashed first. Now, if you were signed in last time, a small loading ring shows for that moment instead. If Firebase hasn't answered within 5 seconds, the sign-in page shows as before.

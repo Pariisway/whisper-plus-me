@@ -100,7 +100,7 @@
   function videoIcon(url) { return /tiktok\.com/.test(url) ? "🎵 TikTok" : /instagram\.com/.test(url) ? "📸 Instagram" : /youtu/.test(url) ? "▶️ YouTube" : "🎞️ Video"; }
   function videoCard(v) {
     var th = videoThumb(v.url);
-    return "<a class='w-card vid' href='/watch/?v=" + encodeURIComponent(v.id) + "'>" +
+    return "<a class='w-card vid' href='/watch/v/" + encodeURIComponent(v.id) + "'>" +
       "<div class='w-card-ph" + (th ? "" : " noth") + "'" + (th ? " style=\"background-image:url('" + esc(th) + "')\"" : "") + ">" +
         (th ? "" : "<span class='w-vid-ic'>" + videoIcon(v.url).split(" ")[0] + "</span>") +
         "<span class='w-play'>▶</span><div class='w-card-ov'><b>" + esc(v.title || "Video") + "</b></div></div>" +
@@ -251,7 +251,7 @@
   function renderVideo(vid) {
     var list = fillerList(), i = -1;
     list.forEach(function (v, k) { if (v.id === vid) i = k; });
-    if (i < 0) { history.replaceState(null, "", "/watch/"); return renderList(); }
+    if (i < 0) { history.replaceState(null, "", "/watch"); return renderList(); }
     fIdx = i;
     var v = list[i], others = sortedLives();
     document.title = (v.title || "Video") + " | Whisper+Me";
@@ -263,19 +263,21 @@
         "<div class='w-stage" + (isTall(v) ? " tall" : "") + "'>" + fillerPlayer(v) + "</div>" +
         "<div class='w-info'><div class='w-info-tx'><b>" + esc(v.title || "Video") + "</b><small>" + esc(filler.title || cfg.labelWait || "Watch while you wait") + " · " + (i + 1) + " of " + list.length + "</small></div></div>" +
         "<div class='w-pills'>" +
-          (list.length > 1 ? "<a class='w-pill main' href='/watch/?v=" + encodeURIComponent(list[(i + 1) % list.length].id) + "'>⏭ Next video</a>" : "") +
+          (list.length > 1 ? "<a class='w-pill main' href='/watch/v/" + encodeURIComponent(list[(i + 1) % list.length].id) + "'>⏭ Next video</a>" : "") +
           "<button class='w-pill' id='v-sound'>🔊 Sound</button>" +
+          "<button class='w-pill' id='v-share'>🔗 Share</button>" +
           "<a class='w-pill' href='/watch/'>🔴 See who's live</a>" +
         "</div>" +
         (list.length > 1 ? "<h2 class='w-cat'>📺 More to watch</h2><div class='w-grid'>" + list.filter(function (x) { return x.id !== v.id; }).map(videoCard).join("") + "</div>" : "") +
       "</div>";
+    $("v-share").onclick = function () { shareUrl(location.origin + "/watch/v/" + encodeURIComponent(v.id), "📺 " + (v.title || "Watch this") + " on Whisper+Me"); };
     $("v-sound").onclick = function () {
       var el = $("w-fvid"); if (el) { el.muted = !el.muted; this.textContent = el.muted ? "🔊 Sound" : "🔇 Mute"; return; }
       var fr = document.querySelector("#w-vtheater iframe"); if (fr && /youtube/.test(fr.src)) { fr.src = fr.src.replace("mute=1", "mute=0"); this.textContent = "🔊 On"; return; }
       toast("Tap the video to turn the sound on");
     };
     var el = $("w-fvid");
-    if (el && list.length > 1) el.onended = function () { location.href = "/watch/?v=" + encodeURIComponent(list[(i + 1) % list.length].id); };
+    if (el && list.length > 1) el.onended = function () { location.href = "/watch/v/" + encodeURIComponent(list[(i + 1) % list.length].id); };
   }
 
   /* ═════════ /watch/<id> — the theater ═════════ */
@@ -287,7 +289,7 @@
     db.ref("lives/" + creator).on("value", function (s) {
       var v = s.val(); live = v;
       if (!v) { paintEnded(); return; }
-      if (T.url !== v.url) { T.url = v.url; paintTheater(); } else { paintInfo(); }
+      if (T.url !== v.url) { T.url = v.url; paintTheater(); } else { paintInfo(); paintPills(); }
     });
   }
   function paintEnded() {
@@ -348,8 +350,13 @@
     var box = $("w-pills"); if (!box || !live) return;
     var mine = me && me.uid === creator, price = Math.max(1, Number(live.price) || 1), inLine = T.line.some(function (e) { return me && e[0] === me.uid; });
     var p = [];
-    if (pillOn("call") && !mine) p.push("<a class='w-pill main' href='/?openProfile=" + encodeURIComponent(creator) + "'>📞 Call · " + price + " coin" + (price > 1 ? "s" : "") + "</a>");
-    if (pillOn("line") && !mine) p.push("<button class='w-pill" + (inLine ? " on" : "") + "' data-act='line'>" + (inLine ? "🙋 In line ✓" : "🙋 Get in line") + "</button>");
+    /* 📞 Calls ring the creator right away, so during a live they only show when the creator
+       switched on "Take calls during my live". Otherwise fans get in line, and get a Call button
+       when the creator taps Ready. */
+    var callsLive = live.callsLive === true;
+    if (pillOn("line") && !mine && !callsLive) p.push("<button class='w-pill" + (inLine ? " on" : " main") + "' data-act='line'>" + (inLine ? "🙋 In line ✓" : "🙋 Get in line to call · " + price + " coin" + (price > 1 ? "s" : "")) + "</button>");
+    if (pillOn("call") && !mine && callsLive) p.push("<a class='w-pill main' href='/?openProfile=" + encodeURIComponent(creator) + "'>📞 Call now · " + price + " coin" + (price > 1 ? "s" : "") + "</a>");
+    if (pillOn("line") && !mine && callsLive) p.push("<button class='w-pill" + (inLine ? " on" : "") + "' data-act='line'>" + (inLine ? "🙋 In line ✓" : "🙋 Get in line") + "</button>");
     if (pillOn("react")) p.push("<button class='w-pill heart' data-act='heart'>❤️ <span id='w-hcount'>" + (T.hearts || "") + "</span></button>");
     if (pillOn("notify") && !mine) p.push("<button class='w-pill" + (T.following ? " on" : "") + "' data-act='notify'>" + (T.following ? "🔔 Following ✓" : "🔔 Notify me") + "</button>");
     if (pillOn("chat")) p.push("<button class='w-pill w-only-wide" + (T.chatOpen ? " on" : "") + "' data-act='chat'>💬 Chat</button>");
@@ -479,7 +486,7 @@
       if (pos >= 0 && line[pos][1].ready) {
         box.innerHTML = "<div class='w-up'><b>📞 You're up! " + esc(firstName(live.name)) + " is ready for you.</b><a class='w-btn w-btn-main w-block w-pulse' href='/?openProfile=" + encodeURIComponent(creator) + "'>Call now · " + price + " coin" + (price > 1 ? "s" : "") + "</a></div>";
       } else if (pos >= 0) {
-        box.innerHTML = "<div class='w-inline'><span>🙋 You're <b>#" + (pos + 1) + "</b> in line. We'll alert you when it's your turn.</span></div>";
+        box.innerHTML = "<div class='w-inline'><span>🙋 You're <b>#" + (pos + 1) + "</b> in line. When " + esc(firstName(live.name)) + " is ready for you, a <b>Call now</b> button shows up here and we send you an alert. You only pay when they answer.</span></div>";
       } else box.innerHTML = "";
     });
   }
@@ -493,6 +500,7 @@
       box.innerHTML =
         "<div class='w-mine-top'><b>🔴 You're live</b><span>Share your link so fans can find you.</span></div>" +
         "<div class='w-row'><button class='w-btn' id='me-share'>🔗 Share link</button><button class='w-btn w-btn-red' id='me-end'>End live</button></div>" +
+        "<label class='w-switch'><input type='checkbox' id='me-calls'" + (live && live.callsLive ? " checked" : "") + "><span><b>📞 Take calls during my live</b><small>Off: fans get in line and you tap Ready when you can talk. On: fans can call you right now (your phone rings during the live).</small></span></label>" +
         "<h3>🙋 Your line <span>" + (line.length ? line.length + " waiting" : "") + "</span></h3>" +
         (line.length ? "<ol class='w-line'>" + line.map(function (e) {
           var f = e[1];
@@ -504,6 +512,10 @@
       box.querySelectorAll("[data-ready]").forEach(function (b) { b.onclick = function () { db.ref("liveQueue/" + creator + "/" + b.dataset.ready + "/ready").set(Date.now()).catch(function (e) { toast(e.message); }); }; });
       box.querySelectorAll("[data-done]").forEach(function (b) { b.onclick = function () { db.ref("liveQueue/" + creator + "/" + b.dataset.done).remove(); }; });
       $("me-share").onclick = share;
+      $("me-calls").onchange = function () {
+        var on = this.checked;
+        db.ref("lives/" + creator + "/callsLive").set(on).then(function () { toast(on ? "📞 Fans can call you now" : "🙋 Fans get in line instead"); }, function (e) { toast(e.message); });
+      };
       $("me-end").onclick = function () {
         var btn = this;
         if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.textContent = "Tap again to end"; setTimeout(function () { delete btn.dataset.armed; btn.textContent = "End live"; }, 3000); return; }
@@ -520,18 +532,24 @@
   }
 
   function share() {
-    var url = location.origin + "/watch/" + (creator ? encodeURIComponent(creator) : "");
-    var text = live ? "🔴 " + live.name + " is live. Watch and talk with them on Whisper+Me" : "Live on Whisper+Me";
+    var url = location.origin + "/watch" + (creator ? "/" + encodeURIComponent(creator) : "");
+    var name = live ? live.name : "";
+    var text = live ? String(cfg.shareText || "🔴 {name} is live. Watch and talk with them on Whisper+Me").replace(/\{name\}/gi, name) : "🔴 Live on Whisper+Me";
+    shareUrl(url, text);
+  }
+  function shareUrl(url, text) {
     if (navigator.share) navigator.share({ title: "Whisper+Me", text: text, url: url }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast("Link copied"); });
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + " " + url).then(function () { toast("Link copied. Paste it anywhere."); });
     else prompt("Copy this link", url);
   }
 
   /* ── Start ── */
   function boot() {
     db = firebase.database();
-    var m = location.pathname.match(/^\/watch\/([^\/?#]+)/);
+    var vm = location.pathname.match(/^\/watch\/v\/([\w-]+)/);
+    var m = vm ? null : location.pathname.match(/^\/watch\/([^\/?#]+)/);
     creator = m ? decodeURIComponent(m[1]).replace(/[^\w-]/g, "") : (new URLSearchParams(location.search).get("c") || "").replace(/[^\w-]/g, "");
+    var videoId = vm ? vm[1] : "";
     $("w-share").onclick = share;
     var started = false;
     /* Shared lists (small): everyone live, the "watching" counts, and Coming up. */
@@ -550,7 +568,7 @@
     });
     function go() {
       if (started) return; started = true;
-      var vid = (new URLSearchParams(location.search).get("v") || "").replace(/[^\w-]/g, "");
+      var vid = videoId || (new URLSearchParams(location.search).get("v") || "").replace(/[^\w-]/g, "");
       if (creator) renderTheater(); else if (vid) renderVideo(vid); else renderList();
     }
   }

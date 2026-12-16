@@ -1571,6 +1571,27 @@ async function test(name, fn) {
     assert.strictEqual((await fa.database().ref("liveQueue/old1").once("value")).val(), null);
     assert.ok((await fa.database().ref("lives/star1").once("value")).val(), "a fresh live stays");
   });
+  await test("🔗 Live link previews: creator name + picture while live, admin words, videos, safe fallbacks", async () => {
+    const fa = require("firebase-admin"), L = T.live();
+    await fa.database().ref("liveSettings").set({ who: "approved", previewTitle: "🔴 {name} is LIVE", listTitle: "Live tonight" });
+    await fa.database().ref("users/starPreview1").set({ name: "Tiara Marie" });
+    await fa.database().ref("lives/starPreview1").set({ name: "Tiara Marie", title: "Q&A <night>", url: "https://youtube.com/watch?v=abcdefghijk", platform: "youtube", startedAt: Date.now() });
+    let h = await L.watchPage("/watch/starPreview1");
+    assert.ok(h.includes('og:title" content="🔴 Tiara Marie is LIVE"'), "admin's preview title with the name filled in");
+    assert.ok(h.includes("/s/u/starPreview1/card.png"), "their profile card picture");
+    assert.ok(h.includes("Q&amp;A &lt;night&gt;"), "their title, made safe");
+    assert.ok(h.includes('src="/watch/watch.js"'));
+    await fa.database().ref("lives/starPreview1").remove();
+    h = await L.watchPage("/watch/starPreview1");
+    assert.ok(h.includes("Tiara Marie on Whisper+Me"), "not live anymore");
+    h = await L.watchPage("/watch");
+    assert.ok(h.includes('og:title" content="Live tonight"'));
+    await fa.database().ref("liveFiller/list/vid1").set({ url: "https://youtu.be/abcdefghijk", title: "Highlights" });
+    h = await L.watchPage("/watch/v/vid1");
+    assert.ok(h.includes("📺 Highlights") && h.includes("i.ytimg.com/vi/abcdefghijk"));
+    h = await L.watchPage("/watch/nobody-here-123");
+    assert.ok(h.includes('og:title" content="Live tonight"'), "unknown id falls back to the Live page preview");
+  });
   await test("Landing counter and chat cleanup keep the site fast", async () => {
     const rt = require("firebase-admin").__rtdb;
     rt.presence = { a: { room: "general" }, b: { room: "general" }, c: { room: "x" } };
