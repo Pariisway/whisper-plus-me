@@ -28,20 +28,23 @@ module.exports = function ({ db, rtdb, admin, FieldValue, logger, fail, APP_URL,
     return { ...DEFAULTS, ...d };
   }
 
+  /* Same plain, personal look as the site's other emails (index.js emailHTML): no banner, no heavy colors. */
   function html(c, st, unsub) {
-    const paras = String(c.body || "").split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;font-size:15.5px;line-height:1.55;color:#3b3650">${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
-    return `<!doctype html><html><body style="margin:0;background:#f3f1fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1fa;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#fff;border-radius:18px;overflow:hidden">
-<tr><td style="background:linear-gradient(90deg,#7b2ff7,#00c896);background-color:#7b2ff7;padding:18px 24px;color:#fff;font-size:18px;font-weight:800">Whisper+Me</td></tr>
-${c.image ? `<tr><td><img src="${esc(c.image)}" alt="" width="540" style="display:block;width:100%;height:auto"></td></tr>` : ""}
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 12px;font-size:23px;color:#1d1a2b">${esc(c.heading || c.subject)}</h1>
+    const paras = String(c.body || "").split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3a4c">${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(c.subject)}</title></head>
+<body style="margin:0;padding:0;background:#f6f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d1b26">
+<div style="display:none;max-height:0;overflow:hidden">${esc(String(c.body || "").replace(/\s+/g, " ").slice(0, 120))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f5f9"><tr><td align="center" style="padding:28px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px">
+<tr><td style="padding:0 4px 14px;font-size:16px;font-weight:700;color:#5b2bd6">Whisper+Me</td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e7e4ef;border-radius:12px;overflow:hidden">
+${c.image ? `<img src="${esc(c.image)}" alt="" width="540" style="display:block;width:100%;height:auto;border:0">` : ""}
+<div style="padding:28px 26px">
+<h1 style="margin:0 0 14px;font-size:20px;line-height:1.3;font-weight:700;color:#1d1b26">${esc(c.heading || c.subject)}</h1>
 ${paras}
-${c.buttonUrl ? `<a href="${esc(c.buttonUrl)}" style="display:inline-block;background:#7b2ff7;color:#fff;text-decoration:none;font-weight:800;padding:13px 24px;border-radius:999px;font-size:15px">${esc(c.buttonText || "Open Whisper+Me")}</a>` : ""}
-</td></tr>
-<tr><td style="padding:16px 24px;background:#faf9fd;color:#8f89a8;font-size:12px;line-height:1.55">You're getting this because you have a Whisper+Me account at <a href="${APP_URL}" style="color:#7b2ff7">whisperplusme.com</a>.
-${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""}${st.mailingAddress ? `<br>${esc(st.mailingAddress)}` : ""}</td></tr>
+${c.buttonUrl ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 0"><tr><td style="border-radius:8px;background:#5b2bd6"><a href="${esc(c.buttonUrl)}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">${esc(c.buttonText || "Open Whisper+Me")}</a></td></tr></table>` : ""}
+</div></td></tr>
+<tr><td style="padding:16px 6px 0;color:#8a869b;font-size:12px;line-height:1.6">Whisper+Me · <a href="${APP_URL}" style="color:#8a869b">whisperplusme.com</a><br>You're getting this because you have a Whisper+Me account. Questions? Just reply.${unsub ? `<br><a href="${esc(unsub)}" style="color:#8a869b">Unsubscribe</a>` : ""}${st.mailingAddress ? `<br>${esc(st.mailingAddress)}` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
   }
   function text(c, st, unsub) {
@@ -51,7 +54,7 @@ ${unsub ? ` <a href="${esc(unsub)}" style="color:#7b2ff7">Unsubscribe</a>.` : ""
   /** Sends a list of {to, uid} with the campaign's content. Returns { sent, failed }. */
   async function deliver(c, st, list) {
     const key = resendKey();
-    const from = key && EMAIL_RE.test(st.fromEmail) ? `${st.fromName || "Whisper+Me"} <${st.fromEmail}>` : `"${st.fromName || "Whisper+Me"}" <${MAIL_FROM}>`;
+    const from = key ? `${st.fromName || "Whisper+Me"} <${EMAIL_RE.test(st.fromEmail) ? st.fromEmail : "support@whisperplusme.com"}>` : `"${st.fromName || "Whisper+Me"}" <${MAIL_FROM}>`;
     const replyTo = EMAIL_RE.test(st.replyTo) ? st.replyTo : undefined;
     const msgs = [];
     for (const r of list) {

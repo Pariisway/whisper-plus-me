@@ -12,7 +12,16 @@ Branch `social-upgrade`. This rebuild turns the front door, the profile, and the
 | **Admin** (`/admin.html`) | One long page of tables, browser pop-ups | MergeChat-style layout: top emoji tabs (🏁 Start here · 📡 Live now · 👥 People · 💰 Money · 🎬 Landing page · 📢 Announce · 💬 Rooms · 🛡️ Safety · ⭐ M&G · 🧾 Activity), "What do you want to do?" tiles, a "Needs your attention" list, "At a glance" numbers, and a "How the site fits together" map. Simple/Full layout switch. Every confirmation is an in-page dialog. The activity log is saved, so it survives a refresh. |
 | **Landing page manager** (new, Admin → 🎬) | none | Upload videos or pictures (or paste links), reorder, remove, shuffle, seconds per picture, darkness slider, sound-button switch, headline and subline, phone/computer preview, then **🚀 Publish**. |
 
-## 🪙 Coin bar + payments review (Dec 16, latest)
+## ✉️ Cleaner emails + "your earnings are waiting" (Dec 17, latest)
+
+Normal deploy: `./update.sh "Cleaner emails"` (only functions-nights changed).
+
+- **All site emails now come from support@whisperplusme.com** through Resend (the name and address in Admin → Email members → Settings). If Resend fails, Gmail is the backup.
+- **New plain design.** White card, no color banner, no emoji in subjects, one button, and a short footer saying why the email came. Bulk emails use the same look.
+- **Confirm-email and reset-password emails are ours now.** Firebase's built-in ones came from a firebaseapp.com address under the old project name ("Convoy Chat"). They're limited to 3 an hour per email address, and a reset request never reveals whether an email has an account.
+- **"Your earnings are ready" email:** anyone with $50+ in earnings and no payout setup gets one around noon. They get it again after 30 days if still not set up, 3 times at most. The button opens Profile → Wallet.
+
+## 🪙 Coin bar + payments review (Dec 16)
 
 Deploy with **`./update.sh "Coin bar and payment fixes" --money`**. The coin webhook and the payout setup link are in the main functions.
 

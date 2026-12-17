@@ -1606,6 +1606,21 @@ async function test(name, fn) {
     assert.strictEqual((await T.creditCoinSession({ ...sess, id: "cs_test_A3", metadata: { app: "dates", uid: "buyer1", qty: "4" } })).credited, false, "M&G checkouts never turn into coins");
     assert.strictEqual((await fa.database().ref("coinPurchases/sessions/cs_test_A1/amountUsd").once("value")).val(), 30);
   });
+  await test("💸 Earned $50+ with no payout setup: one friendly email, not again for 30 days, never to people already set up", async () => {
+    const fa = require("firebase-admin");
+    await fa.database().ref("users/earnerA").set({ name: "Tasha Lee", earnings: 72.5 });
+    await fa.database().ref("users/earnerB").set({ name: "Set Up", earnings: 90, stripeAccountId: "acct_1" });
+    await fa.database().ref("users/earnerC").set({ name: "Small", earnings: 12 });
+    await fa.database().ref("userPrivate/earnerA/email").set("tasha@example.com");
+    T.sentMail.length = 0;
+    await T.payoutNudges();
+    const got = T.sentMail.filter(m => /waiting/.test(m.subject));
+    assert.strictEqual(got.length, 1, JSON.stringify(T.sentMail.map(m => m.subject)));
+    assert.ok(/\$72\.50 waiting/.test(got[0].subject) && /Tasha, your earnings/.test(got[0].parts.heading) && /wallet=1/.test(got[0].parts.button[1]));
+    assert.ok(!/Convoy/i.test(got[0].html) && /whisperplusme\.com/.test(got[0].html));
+    await T.payoutNudges();
+    assert.strictEqual(T.sentMail.filter(m => /waiting/.test(m.subject)).length, 1, "not again so soon");
+  });
   await test("Landing counter and chat cleanup keep the site fast", async () => {
     const rt = require("firebase-admin").__rtdb;
     rt.presence = { a: { room: "general" }, b: { room: "general" }, c: { room: "x" } };

@@ -698,6 +698,7 @@
   /* Back from Stripe (payouts setup or the Stripe dashboard): land on 👤 Profile → Wallet. */
   function backToWallet() {
     var want = null; try { want = sessionStorage.getItem("wpmBackTo"); } catch (e) {}
+    if (/[?&]wallet=1/.test(location.search)) { want = "wallet"; try { history.replaceState(null, "", location.pathname); } catch (e) {} }   /* the "earnings waiting" email */
     if (want !== "wallet") return;
     try { sessionStorage.removeItem("wpmBackTo"); } catch (e) {}
     var tries = 0, t = setInterval(function () {

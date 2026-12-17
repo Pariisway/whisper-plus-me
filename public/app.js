@@ -529,11 +529,21 @@ function renderLoginPage(){
 window.lpForgotPassword = function(){
   var email = (document.getElementById("email")||{}).value || "";
   if(!email){ showToast("Enter your email first then tap forgot password","warn"); return; }
-  firebase.auth().sendPasswordResetEmail(email)
-    .then(function(){ showToast("Reset email sent! Check your inbox ✉️","success",5000); })
+  wpmAuthEmail("reset", email)
+    .then(function(){ showToast("If that email has an account, a reset link is on its way. Check your inbox and spam folder.","success",6000); })
     .catch(function(e){ showToast(e.message,"error"); });
 };
 
+/* ✉️ Sign-in emails come from support@whisperplusme.com (functions-nights sendAuthEmail).
+   If that function isn't reachable, fall back to Firebase's built-in email. */
+window.wpmAuthEmail = function(kind, email){
+  return firebase.functions().httpsCallable("sendAuthEmail")({ kind: kind, email: email || "" })
+    .catch(function(e){
+      if(e && /resource-exhausted|invalid-argument|unauthenticated/.test(e.code || "")) throw e;
+      if(kind === "reset") return firebase.auth().sendPasswordResetEmail(email);
+      var u = firebase.auth().currentUser; return u && u.sendEmailVerification({ url: "https://whisperplusme.com/?verified=1" });
+    });
+};
 /* Old helpers kept as aliases so older links/buttons still work. */
 
 /* Optional profile photo step — shown between form validation and actual
@@ -929,9 +939,9 @@ window.wpmNeedsVerify = function(){
 window.wpmSendVerify = function(btn){
   var u = firebase.auth().currentUser; if(!u) return;
   if(btn) btn.disabled = true;
-  u.sendEmailVerification({ url: "https://whisperplusme.com/?verified=1" }).then(function(){
+  wpmAuthEmail("verify").then(function(){
     showToast("We sent a link to " + u.email + ". Open it, then come back here.", "success");
-  }, function(e){ showToast(/too-many/.test(e.code || "") ? "We just sent one. Check your inbox and spam folder." : "Couldn't send it: " + e.message, "error"); })
+  }, function(e){ showToast(/too-many|resource-exhausted/.test(e.code || "") ? "We just sent one. Check your inbox and spam folder." : "Couldn't send it: " + e.message, "error"); })
   .then(function(){ if(btn) btn.disabled = false; });
 };
 /* ✓ Confirmed email → a public mark on the profile card (the database only accepts it when it's true). */
@@ -3665,7 +3675,7 @@ window.doSignUp = function(){
     .then(function(cred){
       /* Save display name from landing page sign-up form */
       /* a real, reachable email: needed before hosting or becoming a partner */
-      try{ if(cred.user && !cred.user.emailVerified) cred.user.sendEmailVerification({ url: "https://whisperplusme.com/?verified=1" }).catch(function(){}); }catch(e){}
+      try{ if(cred.user && !cred.user.emailVerified) cred.user.getIdToken(true).then(function(){ return wpmAuthEmail("verify"); }).catch(function(){}); }catch(e){}
       var name = (window.__pendingDisplayName || "").trim();
       if(name && cred.user){
         firebase.database().ref("users/" + cred.user.uid).update({ name: name });

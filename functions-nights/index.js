@@ -47,9 +47,10 @@ const ADMIN_UIDS = ["v6aIXY12MDY9ci1wWJmCiLOAKoG2"]; // same admin as database.r
 let _stripe;
 const stripe = () => (_stripe ||= new Stripe(STRIPE_SECRET.value()));
 const GMAIL_PASS = defineSecret("GMAIL_APP_PASSWORD");
+const RESEND = defineSecret("RESEND_API_KEY");   // emails go out from support@whisperplusme.com through Resend; Gmail is the backup
 const AGORA_CERT = defineSecret("AGORA_APP_CERTIFICATE"); // same secret the default functions use
 const AGORA_APP_ID = "605c4549677d4f91b07bfb36df7cd30c"; // same Gmail app password the default functions use
-const withStripe = { secrets: [STRIPE_SECRET, GMAIL_PASS] }; // anything that takes money can also send the receipt
+const withStripe = { secrets: [STRIPE_SECRET, GMAIL_PASS, RESEND] }; // anything that takes money can also send the receipt
 
 const DEFAULT_SETTINGS = {
   fee: 10,                    // platform fee, % of each ticket (taken from the venue payout)
@@ -128,26 +129,31 @@ function calendarLinks({ title, start, hours = 2, place, details }) {
   return { google, ics };
 }
 /** One simple branded layout for every email. rows: [[label, value]]; code: big code box; button: [label, url]. */
+/* Email design: plain and personal, like a note from a real business. A white card, the name in text
+   (no banner image, no emoji, no all-caps), one clear button, and a short footer saying why it came.
+   Mail programs treat that look as normal mail. Heavy colors, emoji subjects and image banners look like ads. */
 function emailHTML({ heading, intro, rows = [], code = "", button = null, after = "", cal = null, unsub = "" }) {
-  const r = rows.filter(x => x && x[1] !== "" && x[1] != null).map(([k, v]) => `<tr><td style="padding:6px 0;color:#6b6585;font-size:14px;width:120px;vertical-align:top">${escHtml(k)}</td><td style="padding:6px 0;color:#1d1a2b;font-size:15px;font-weight:600">${escHtml(v)}</td></tr>`).join("");
-  return `<!doctype html><html><body style="margin:0;background:#f3f1fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1fa;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:18px;overflow:hidden">
-<tr><td style="background:linear-gradient(90deg,#7b2ff7,#00c896);background-color:#7b2ff7;padding:18px 24px;color:#fff;font-size:18px;font-weight:800">Whisper+Me</td></tr>
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 10px;font-size:22px;color:#1d1a2b">${escHtml(heading)}</h1>
-${intro ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#3b3650">${escHtml(intro)}</p>` : ""}
-${code ? `<div style="margin:0 0 16px;padding:14px;border:2px dashed #7b2ff7;border-radius:14px;text-align:center"><div style="font-size:12px;color:#6b6585;text-transform:uppercase;letter-spacing:.08em">Your code</div><div style="font-size:28px;font-weight:900;letter-spacing:.12em;color:#1d1a2b">${escHtml(code)}</div></div>` : ""}
-${r ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px">${r}</table>` : ""}
-${button ? `<a href="${escHtml(button[1])}" style="display:inline-block;background:#7b2ff7;color:#fff;text-decoration:none;font-weight:800;padding:13px 22px;border-radius:999px;font-size:15px">${escHtml(button[0])}</a>` : ""}
-${cal ? `<p style="margin:14px 0 0;font-size:13px"><a href="${escHtml(cal.google)}" style="color:#7b2ff7">Add to Google Calendar</a> · the attached invite works with Apple and Outlook calendars</p>` : ""}
-${after ? `<p style="margin:16px 0 0;font-size:13.5px;line-height:1.5;color:#6b6585">${escHtml(after)}</p>` : ""}
+  const r = rows.filter(x => x && x[1] !== "" && x[1] != null).map(([k, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #eeecf3;color:#6b6780;font-size:14px;width:130px;vertical-align:top">${escHtml(k)}</td><td style="padding:8px 0;border-top:1px solid #eeecf3;color:#1d1b26;font-size:14px">${escHtml(v)}</td></tr>`).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(heading)}</title></head>
+<body style="margin:0;padding:0;background:#f6f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d1b26">
+<div style="display:none;max-height:0;overflow:hidden">${escHtml(intro || heading).slice(0, 120)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f5f9"><tr><td align="center" style="padding:28px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td style="padding:0 4px 14px;font-size:16px;font-weight:700;color:#5b2bd6">Whisper+Me</td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e7e4ef;border-radius:12px;padding:28px 26px">
+<h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;font-weight:700;color:#1d1b26">${escHtml(heading)}</h1>
+${intro ? `<p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#3d3a4c">${escHtml(intro)}</p>` : ""}
+${code ? `<p style="margin:0 0 18px;font-size:14px;color:#6b6780">Your code: <b style="font-size:20px;letter-spacing:.08em;color:#1d1b26">${escHtml(code)}</b></p>` : ""}
+${r ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-bottom:1px solid #eeecf3">${r}</table>` : ""}
+${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 6px"><tr><td style="border-radius:8px;background:#5b2bd6"><a href="${escHtml(button[1])}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">${escHtml(button[0])}</a></td></tr></table>` : ""}
+${cal ? `<p style="margin:14px 0 0;font-size:13px;color:#6b6780"><a href="${escHtml(cal.google)}" style="color:#5b2bd6">Add to Google Calendar</a>. The attached invite works with Apple and Outlook calendars.</p>` : ""}
+${after ? `<p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#6b6780">${escHtml(after)}</p>` : ""}
 </td></tr>
-<tr><td style="padding:16px 24px;background:#faf9fd;color:#8f89a8;font-size:12px;line-height:1.5">You're getting this because of something you did on <a href="${APP_URL}" style="color:#7b2ff7">whisperplusme.com</a>. Questions? Just reply to this email.${unsub ? ` <a href="${escHtml(unsub)}" style="color:#8f89a8">Stop reminder and update emails</a> (you'll still get receipts and tickets).` : ""}</td></tr>
+<tr><td style="padding:16px 6px 0;color:#8a869b;font-size:12px;line-height:1.6">Whisper+Me · <a href="${APP_URL}" style="color:#8a869b">whisperplusme.com</a><br>You're getting this because of your Whisper+Me account. Questions? Just reply.${unsub ? `<br><a href="${escHtml(unsub)}" style="color:#8a869b">Stop reminder emails</a> (receipts and tickets still come).` : ""}${_emailCfg.mailingAddress ? `<br>${escHtml(_emailCfg.mailingAddress)}` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function emailText({ heading, intro, rows = [], code = "", button = null, after = "" }) {
-  return [heading, "", intro, code ? `Your code: ${code}` : "", ...rows.filter(x => x && x[1] !== "" && x[1] != null).map(([k, v]) => `${k}: ${v}`), button ? `${button[0]}: ${button[1]}` : "", after, "", "Whisper+Me · whisperplusme.com"].filter(x => x !== "").join("\n");
+  return [heading, "", intro, code ? `Your code: ${code}` : "", ...rows.filter(x => x && x[1] !== "" && x[1] != null).map(([k, v]) => `${k}: ${v}`), button ? `${button[0]}: ${button[1]}` : "", after, "", "Whisper+Me · whisperplusme.com", (arguments[0].unsub ? `Stop reminder emails: ${arguments[0].unsub}` : "")].filter(x => x !== "").join("\n");
 }
 /** to: a uid or an email address. Never throws. */
 /* The public contact email (Admin → Landing → Contact email, saved at landing/contact).
@@ -177,6 +183,19 @@ async function mailCount() {
   const r = await rtdb.ref(`limits/mail/${day}/n`).transaction(v => (Number(v) || 0) + 1);
   return Number(r.snapshot && r.snapshot.val()) || 0;
 }
+function resendKey() {
+  let k = ""; try { k = RESEND.value(); } catch (e) { /* secret not bound to this function */ }
+  return k && k !== "none" && k.startsWith("re_") ? k : "";
+}
+/* Sender name/address and mailing address: Admin → Email members → Settings (settings/email), shared with bulk email. */
+let _emailCfg = { at: 0, fromName: "Whisper+Me", fromEmail: "support@whisperplusme.com", mailingAddress: "" };
+async function emailCfg() {
+  if (Date.now() - _emailCfg.at < 5 * 60000) return _emailCfg;
+  let d = {}; try { d = (await db.doc("settings/email").get()).data() || {}; } catch (e) { /* defaults */ }
+  _emailCfg = { at: Date.now(), fromName: String(d.fromName || "Whisper+Me").slice(0, 60),
+    fromEmail: EMAIL_RE.test(String(d.fromEmail || "")) ? d.fromEmail : "support@whisperplusme.com", mailingAddress: String(d.mailingAddress || "").slice(0, 200) };
+  return _emailCfg;
+}
 async function sendEmail(to, subject, parts, { ics = "", optional = false } = {}) {
   try {
     const isUid = !EMAIL_RE.test(String(to));
@@ -189,10 +208,26 @@ async function sendEmail(to, subject, parts, { ics = "", optional = false } = {}
     const n = await mailCount();
     if (n === MAIL_SOFT) for (const a of ADMIN_UIDS) await push(a, "Email limit is close", `${n} emails sent today. Gmail stops at about 500, so reminder emails are paused until tomorrow. Receipts and tickets still go out.`, `${APP_URL}/admin.html`);
     if (optional && n > MAIL_SOFT) return false;
-    const msg = { from: `"Whisper+Me" <${MAIL_FROM}>`, to: addr, replyTo: await contactEmail(), subject, html: emailHTML(parts), text: emailText(parts) };
+    const cfg = await emailCfg();
+    const replyTo = await contactEmail();
+    const html = emailHTML(parts), text = emailText(parts);
+    if (process.env.DATES_TEST) { sentMail.push({ to: addr, subject, parts, html }); return true; }
+    // 1st choice: Resend, from the site's own address (support@whisperplusme.com), so it isn't flagged as spam.
+    const key = resendKey();
+    if (key) {
+      const body = { from: `${cfg.fromName} <${cfg.fromEmail}>`, to: [addr], subject, html, text, reply_to: replyTo };
+      if (parts.unsub) body.headers = { "List-Unsubscribe": `<${parts.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
+      if (ics) body.attachments = [{ filename: "whisperplusme.ics", content: Buffer.from(ics).toString("base64") }];
+      try {
+        const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (res.ok) return true;
+        logger.warn("Resend email failed, trying Gmail", res.status, (await res.text()).slice(0, 300));
+      } catch (e) { logger.warn("Resend email failed, trying Gmail", e.message); }
+    }
+    // Backup: the Gmail account.
+    const msg = { from: `"${cfg.fromName}" <${MAIL_FROM}>`, to: addr, replyTo, subject, html, text };
     if (ics) msg.icalEvent = { method: "PUBLISH", filename: "whisperplusme.ics", content: ics };
-    if (process.env.DATES_TEST) { sentMail.push({ to: addr, subject, parts }); return true; }
-    const m = mailer(); if (!m) { logger.warn("email skipped (no Gmail password)", subject); return false; }
+    const m = mailer(); if (!m) { logger.warn("email skipped (no Resend key or Gmail password)", subject); return false; }
     await m.sendMail(msg);
     return true;
   } catch (e) { logger.warn("email failed", subject, e.message); return false; }
@@ -818,7 +853,7 @@ async function onSeatPaymentSettled(sess) {
   else if (d.mode === "split") await maybeCaptureSplit(dateId);
 }
 
-exports.nightsStripeWebhook = onRequest({ secrets: [STRIPE_SECRET, STRIPE_WEBHOOK_SECRET, GMAIL_PASS] }, async (req, res) => {
+exports.nightsStripeWebhook = onRequest({ secrets: [STRIPE_SECRET, STRIPE_WEBHOOK_SECRET, GMAIL_PASS, RESEND] }, async (req, res) => {
   let event;
   try {
     event = stripe().webhooks.constructEvent(req.rawBody, req.headers["stripe-signature"], STRIPE_WEBHOOK_SECRET.value());
@@ -876,6 +911,65 @@ exports.confirmCoinCheckout = onCall(withStripe, async req => {
   if (sess.status !== "complete") return { credited: false, reason: "not finished" };
   return creditCoinSession(sess);
 });
+
+/** ✉️ Confirm-your-email and reset-password emails, sent by us (from support@whisperplusme.com, in the
+    site's design) instead of Firebase's built-in ones, which came from a firebaseapp.com address with an
+    old project name. The link inside is still Firebase's own secure one. */
+exports.sendAuthEmail = onCall({ secrets: [GMAIL_PASS, RESEND] }, async req => {
+  const kind = req.data?.kind === "reset" ? "reset" : "verify";
+  let email = "";
+  if (kind === "verify") {
+    if (!req.auth || !req.auth.token.email) fail("unauthenticated", "Sign in first.");
+    email = req.auth.token.email;
+  } else {
+    email = str(req.data?.email, 200).toLowerCase();
+    if (!EMAIL_RE.test(email)) fail("invalid-argument", "Enter a real email address.");
+  }
+  // At most 3 of each kind per email address per hour, and 300 a day for the whole site.
+  const hour = Math.floor(Date.now() / 3600000), id = require("crypto").createHash("sha1").update(email).digest("hex").slice(0, 20);
+  const n = await rtdb.ref(`limits/authMail/${hour}/${kind}_${id}`).transaction(v => (Number(v) || 0) + 1);
+  if (Number(n.snapshot.val()) > 3) fail("resource-exhausted", "We just sent one. Check your inbox and spam folder, or try again in an hour.");
+  const day = await rtdb.ref(`limits/authMailDay/${dayKey(new Date())}`).transaction(v => (Number(v) || 0) + 1);
+  if (Number(day.snapshot.val()) > 300) fail("resource-exhausted", "Try again later.");
+  let link = "";
+  try {
+    link = kind === "reset"
+      ? await admin.auth().generatePasswordResetLink(email, { url: APP_URL })
+      : await admin.auth().generateEmailVerificationLink(email, { url: `${APP_URL}/?verified=1` });
+  } catch (e) {
+    if (kind === "reset") return { ok: true };  // no account with that email: say the same thing, so nobody can test which emails have accounts
+    throw e;
+  }
+  const ok = await sendEmail(email, kind === "reset" ? "Reset your Whisper+Me password" : "Confirm your email for Whisper+Me",
+    kind === "reset"
+      ? { heading: "Reset your password", intro: "Someone (hopefully you) asked to reset the password for your Whisper+Me account. Tap the button to pick a new one.", button: ["Choose a new password", link], after: "If you didn't ask for this, you can ignore this email. Your password stays the same. The link stops working in 1 hour." }
+      : { heading: "Confirm your email", intro: "Tap the button so we know this email is yours. That keeps your account safe and lets you get paid and host.", button: ["Confirm my email", link], after: "If you didn't make a Whisper+Me account, you can ignore this email." });
+  if (!ok) fail("unavailable", "Couldn't send the email right now. Try again in a minute.");
+  return { ok: true };
+});
+
+/** 💸 Earned $50+ but never set up payouts: email them that money is waiting (once, then every 30 days, 3 times max). */
+async function payoutNudges() {
+  const all = (await rtdb.ref("users").orderByChild("earnings").startAt(PAYOUT_MIN).once("value")).val() || {};
+  let sent = 0;
+  for (const [uid, u] of Object.entries(all)) {
+    if (!u || u.stripeAccountId || Number(u.earnings) < PAYOUT_MIN || sent >= 50) continue;
+    const ref = rtdb.ref(`userPrivate/${uid}/payoutNudge`);
+    const prev = (await ref.once("value")).val() || {};
+    if ((prev.n || 0) >= 3 || Date.now() - (prev.at || 0) < 30 * 86400000) continue;
+    await ref.set({ n: (prev.n || 0) + 1, at: Date.now() });
+    const first = String(u.name || "").trim().split(/\s+/)[0];
+    const ok = await sendEmail(uid, `You have ${fmtMoney(Math.round(Number(u.earnings) * 100))} waiting on Whisper+Me`, {
+      heading: `${first ? first + ", y" : "Y"}our earnings are ready`,
+      intro: `You've earned ${fmtMoney(Math.round(Number(u.earnings) * 100))} from calls on Whisper+Me. To send it to your bank, finish the free payout setup with Stripe. It takes about 5 minutes.`,
+      rows: [["Waiting for you", fmtMoney(Math.round(Number(u.earnings) * 100))], ["Where", "Profile → Wallet → Set up payouts"]],
+      button: ["Set up payouts", `${APP_URL}/?wallet=1`],
+      after: "Your earnings are safe and don't expire. Once you're set up, they're sent with the next monthly payout (on the 1st).",
+    });
+    if (ok) sent++;
+  }
+  return sent;
+}
 
 async function handleStripeEvent(event) {
   const o = event.data.object;
@@ -1064,6 +1158,14 @@ async function housekeeping() {
   for (const doc of done.docs) await settleDate(doc.id, s);
   await meetupHousekeeping(s);
   await connectHousekeeping(s);
+  // once a day, around noon Chicago time: earnings-waiting emails
+  try {
+    const ct = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Chicago" }));
+    if (ct.getHours() === 12) {
+      const lock = await rtdb.ref(`limits/payoutNudgeDay/${dayKey(new Date())}`).transaction(v => (v ? undefined : true));
+      if (lock.committed) await payoutNudges();
+    }
+  } catch (e) { logger.warn("payout nudges", e.message); }
   await planHousekeeping(s);
   await mapPins();
   await partners.release();
@@ -2709,7 +2811,7 @@ async function issueConnectSeats(orderId, me) {
   if (o.askedBy) {
     const link = connectLink(seats[1].token), buyer = me?.name || o.buyerName;
     await push(o.askedBy, `💞 ${buyer} is taking you out!`, `${o.title} · ${fmtWhen(o.startsAt)} at ${o.venueName}. It's paid for. Tap to accept.`, link);
-    await sendEmail(o.askedBy, `${buyer} is taking you out 💞`, {
+    await sendEmail(o.askedBy, `${buyer} is taking you out`, {
       heading: `${buyer} said yes! 💞`, intro: `You asked to be taken out, and ${buyer} bought the night. It's already paid for; just accept.`,
       rows: [["What", o.title], ["When", fmtWhen(o.startsAt) + " (Central)"], ["Where", `${o.venueName}${o.city ? ", " + o.city : ""}`]],
       button: ["Accept", link],
@@ -2828,7 +2930,7 @@ exports.connectInvite = onCall(async req => {
 );
 
 /** Accept an invite: needs a free account (21+). The guest gets their own code and the address. */
-exports.acceptConnect = onCall({ secrets: [GMAIL_PASS] }, async req => {
+exports.acceptConnect = onCall({ secrets: [GMAIL_PASS, RESEND] }, async req => {
   const uid = requireUser(req);
   needVerifiedEmail(req, "the plans, since you'll be meeting in person");
   notSuspended(await memberFor(uid, req.data?.birthYear));
@@ -3234,7 +3336,7 @@ exports.requestPlan = onCall(async req => {
 });
 
 /** The creator says yes to one person (everyone else is told it's filled) or no to one. */
-exports.answerPlanRequest = onCall({ secrets: [GMAIL_PASS] }, async req => {
+exports.answerPlanRequest = onCall({ secrets: [GMAIL_PASS, RESEND] }, async req => {
   const uid = requireUser(req);
   const id = str(req.data?.planId, 64), who = str(req.data?.uid, 128), yes = req.data?.approve === true;
   const pref = plRef(id), rref = prRef(id, who);
@@ -3331,7 +3433,7 @@ async function closePlanRequests(id, x, why, except) {
 }
 
 /** The person who was picked says yes (or no). */
-exports.confirmPlan = onCall({ secrets: [GMAIL_PASS] }, async req => {
+exports.confirmPlan = onCall({ secrets: [GMAIL_PASS, RESEND] }, async req => {
   const uid = requireUser(req);
   const id = str(req.data?.planId, 64), yes = req.data?.yes !== false;
   const pref = plRef(id);
@@ -3395,7 +3497,7 @@ async function lateStrike(uid, s, title) {
 }
 
 /** Creator calls it off. More than 24 hours ahead: the fee comes back as credit. */
-exports.cancelPlan = onCall({ secrets: [GMAIL_PASS] }, async req => {
+exports.cancelPlan = onCall({ secrets: [GMAIL_PASS, RESEND] }, async req => {
   const uid = requireUser(req);
   const s = await getSettings();
   const id = str(req.data?.planId, 64);
@@ -3907,7 +4009,7 @@ async function payoutUser(uid, { manual = false, amount = 0 } = {}) {
   await rtdb.ref(`users/${uid}`).update({ lastPaidOut: Date.now(), lastPaidAmount: took / 100 });
   await db.collection("ledger").add({ kind: "payout", uid, amount: took, transferId, method: manual ? "manual" : "stripe", at: nowTs() });
   await push(uid, "You got paid 💸", `${fmtMoney(took)} is on its way to your bank.`);
-  await sendEmail(uid, `You got paid ${fmtMoney(took)} 💸`, {
+  await sendEmail(uid, `You got paid ${fmtMoney(took)}`, {
     heading: "You got paid 💸",
     intro: manual ? `We paid you ${fmtMoney(took)} of your Whisper+Me earnings.` : `${fmtMoney(took)} of your Whisper+Me earnings is on its way to your bank. It usually lands in 2 business days.`,
     rows: [["Amount", fmtMoney(took)], ["Date", new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "long", day: "numeric", year: "numeric" })], ["Paid so far", fmtMoney(Math.round((Number(u.paidOut || 0) * 100) + took))]],
@@ -4162,7 +4264,6 @@ exports.liveFanReady = onValueWritten({ ref: "/liveQueue/{c}/{f}", region: "us-c
 /* 🤝 PARTNER PROGRAM (partners.js): links, sign-ups, commissions, the partner board. */
 const partners = require("./partners")({ db, rtdb, admin, FieldValue, nowTs, ms, fromMs, push, sendEmail, logger, fail, str, APP_URL, getSettings, whisperProfile, ADMIN_UIDS, share });
 /* 📧 Email members (blast.js): Admin → Announce → Email members. */
-const RESEND = defineSecret("RESEND_API_KEY");
 const blast = require("./blast")({ db, rtdb, admin, FieldValue, logger, fail, APP_URL, unsubToken, mailer, MAIL_FROM, RESEND, isAdminReq, ADMIN_UIDS });
 exports.adminEmail = onCall({ secrets: [RESEND, GMAIL_PASS], timeoutSeconds: 300, memory: "512MiB" }, req => blast.action(req));
 exports.emailCampaignWorker = onSchedule({ schedule: "every 60 minutes", secrets: [RESEND, GMAIL_PASS], timeoutSeconds: 300, memory: "512MiB" }, () => blast.work());
@@ -4249,5 +4350,5 @@ exports.partnerAttach = onValueCreated({ ref: "/userSrc/{uid}", region: "us-cent
 });
 
 if (process.env.DATES_TEST) {
-  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, creditCoinSession, blast: () => blast, live: () => live, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
+  module.exports.__test = { setStripe: s => { _stripe = s; }, contactEmail, resetContact: () => { _contact = { at: 0, email: "" }; }, handleStripeEvent, housekeeping, settleDate, getSettings, CATEGORIES, landingStats, chatPrune, buildSitemap, planHousekeeping, planTextOk, mapPins, planClash, partners: () => partners, dateOGPage, meetupOGPage, share, payAllReady, ringOnce, stopRingFlow, claimDevice, onDispute, onDisputeChanged, onFraudWarning, sentMail, meetupReminders, connectReminders, emailHTML, creditCoinSession, payoutNudges, sendAuthEmail: exports.sendAuthEmail, blast: () => blast, live: () => live, connectInviteToken: async orderId => ((await coRef(orderId).get()).data()?.seats || []).map(x => x.token) };
 }
